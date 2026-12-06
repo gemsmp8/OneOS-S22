@@ -1,0 +1,40 @@
+name: HyperOS S22 compatibility checks
+
+on:
+  push:
+    branches:
+      - port/hyperos4-exynos2200
+  pull_request:
+    branches:
+      - port/hyperos4-exynos2200
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hyperos-s22-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  source-checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Run model tests
+        working-directory: app-android
+        run: ./gradlew --no-daemon :core:model:test
+      - name: Check compatibility scripts parse
+        run: |
+          bash -n scripts/make-a16-set.sh
+          bash -n scripts/make-overlays.sh
+          bash -n switcher/assets/guest_prepare.sh
+          bash -n switcher/assets/oneos_root.sh
