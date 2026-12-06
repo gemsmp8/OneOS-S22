@@ -123,37 +123,55 @@ def prepare_base():
     return src
 
 
+class HashingReader:
+    def __init__(self, stream):
+        self.stream = stream
+        self.sha = hashlib.sha256()
+        self.size = 0
+
+    def read(self, length=-1):
+        block = self.stream.read(length)
+        self.sha.update(block)
+        self.size += len(block)
+        return block
+
+
 def download_image():
     gz_name, gz_bytes, gz_sha, raw_bytes, raw_sha = image_pins()
     OUT.mkdir(exist_ok=True)
-    gz = OUT / gz_name
     raw = OUT / "hyperos4_global_sdk37.raw"
-    if not gz.is_file() or digest(gz) != (gz_sha, gz_bytes):
-        gz.unlink(missing_ok=True)
-        fetch(IMAGE_SOURCE.format(name=gz_name), gz)
-    actual_sha, actual_bytes = digest(gz)
-    if (actual_sha, actual_bytes) != (gz_sha, gz_bytes):
-        raise RuntimeError(f"official image gzip integrity mismatch: expected {gz_bytes} {gz_sha}, got {actual_bytes} {actual_sha}")
-    with gzip.open(gz, "rb") as stream, raw.open("wb") as target:
-        shutil.copyfileobj(stream, target, 4 * 1024 * 1024)
-    actual_sha, actual_bytes = digest(raw)
-    if (actual_sha, actual_bytes) != (raw_sha, raw_bytes):
+    if raw.is_file() and digest(raw) == (raw_sha, raw_bytes):
+        return raw
+    raw.unlink(missing_ok=True)
+    request = urllib.request.Request(
+        IMAGE_SOURCE.format(name=gz_name),
+        headers={"User-Agent": "OneOS-HyperOS-S22-builder"},
+    )
+    raw_hash = hashlib.sha256()
+    raw_size = 0
+    try:
+        with urllib.request.urlopen(request, timeout=90) as response, raw.open("wb") as target:
+            compressed = HashingReader(response)
+            with gzip.GzipFile(fileobj=compressed, mode="rb") as image:
+                while True:
+                    block = image.read(4 * 1024 * 1024)
+                    if not block:
+                        break
+                    target.write(block)
+                    raw_hash.update(block)
+                    raw_size += len(block)
+            if (compressed.sha.hexdigest(), compressed.size) != (gz_sha, gz_bytes):
+                raise RuntimeError(
+                    f"official image gzip integrity mismatch: expected {gz_bytes} {gz_sha}, "
+                    f"got {compressed.size} {compressed.sha.hexdigest()}"
+                )
+            if (raw_hash.hexdigest(), raw_size) != (raw_sha, raw_bytes):
+                raise RuntimeError(
+                    f"official image raw integrity mismatch: expected {raw_bytes} {raw_sha}, "
+                    f"got {raw_size} {raw_hash.hexdigest()}"
+                )
+    except Exception as error:
         raw.unlink(missing_ok=True)
-        raise RuntimeError(f"official image raw integrity mismatch: expected {raw_bytes} {raw_sha}, got {actual_bytes} {actual_sha}")
-    gz.unlink()
+        raise RuntimeError(f"official SDK 37 image download or verification failed: {error}") from error
     return raw
 
-
-def main():
-    src = prepare_base()
-    image = download_image()
-    print(f"source={src}")
-    print(f"image={image}")
-
-
-if __name__ == "__main__":
-    try:
-        main()
-    except Exception as error:
-        print(f"HyperOS input preparation failed: {error}", file=sys.stderr)
-        sys.exit(1)

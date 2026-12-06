@@ -12,9 +12,6 @@ PIN="$ROOT/app-android/packages/hyper-hk.sha256"
 }
 # Preserve every Xiaomi guard and native asset byte-for-byte; only the generic
 # Android 17-on-16 source framework replacements and generated A16 assets may change.
-PRESERVE="$ROOT/out/hyperos-s22-preserve"
-mkdir -p "$PRESERVE"
-find "$SRC" -maxdepth 1 -type f -print0 | sort -z | xargs -0 sha256sum > "$PRESERVE/source.sha256"
 A16_NOTE="HyperOS 4 Global SDK 37 on One UI 8 Android 16 (experimental Galaxy S22 Exynos)" \
     "$ROOT/scripts/make-a16-set.sh" "$SRC" "$IMG" "$OUT"
 rm -f "$OUT/tethering_payload.img"
