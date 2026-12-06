@@ -33,6 +33,7 @@ jobs:
         run: sdkmanager "platform-tools" "build-tools;35.0.0"
       - uses: gradle/actions/setup-gradle@v4
       - name: Restore pinned HyperOS inputs cache
+        id: hyperos-cache
         uses: actions/cache/restore@v4
         with:
           path: |
@@ -51,6 +52,7 @@ jobs:
         id: inputs
         run: python3 scripts/hyperos/fetch-a16-inputs.py >> "$GITHUB_OUTPUT"
       - name: Save verified pinned HyperOS inputs cache
+        if: steps.hyperos-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: |
