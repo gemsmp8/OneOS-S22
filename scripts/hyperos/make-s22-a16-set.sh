@@ -4,6 +4,10 @@ ROOT=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)
 SRC="${1:-$ROOT/out/overlays_hyperos_hk_r7}"
 IMG="${2:?usage: $0 <verified-SDK37-raw-image> [output-dir]}"
 OUT="${3:-$ROOT/out/overlays_hyperos_hk_a16_r1}"
+case "$OUT" in
+    /*) ;;
+    *) OUT="$ROOT/$OUT" ;;
+esac
 PIN="$ROOT/app-android/packages/hyper-hk.sha256"
 [ -d "$SRC" ] && [ -f "$IMG" ] || { echo "missing source set or verified image" >&2; exit 2; }
 (cd "$SRC" && sha256sum -c "$PIN")
@@ -52,3 +56,4 @@ cp guards.txt "$ROOT/app-android/packages/hyper-hk-a16.guards.txt"
     printf 'total_bytes=%s\n' "$(awk '{t += $2} END {print t+0}' "$ROOT/app-android/packages/hyper-hk-a16.sizes")"
 } > "$ROOT/app-android/packages/hyper-hk-a16.manifest.properties"
 (cd "$OUT" && sha256sum -c "$ROOT/app-android/packages/hyper-hk-a16.sha256")
+
