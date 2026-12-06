@@ -60,7 +60,10 @@ class PackageSetsTest {
         assertNull(hk16.file("framework_patched_oneui95.jar"))
         assertNull(hk16.file("libcamera_client_patched_oneui95.so"))
         assertEquals(FileRole.GUEST_FIX, hk16.file(PackageSets.A17_CONNECTIVITY_NATIVE)?.role)
-        assertTrue((PackageSets.A16_EXTRA_PAYLOADS + PackageSets.X9U_A16_OWN_PAYLOADS).all { hk16.file("${it}_payload.img")?.role == FileRole.APEX_PAYLOAD })
+        val hyperosGuestApexes = (PackageSets.A16_EXTRA_PAYLOADS - "tzdata") + (PackageSets.X9U_A16_OWN_PAYLOADS - "nfcservices")
+        assertTrue(hyperosGuestApexes.all { hk16.file("${it}_payload.img")?.role == FileRole.APEX_PAYLOAD })
+        assertNull(hk16.file("tzdata_payload.img")) // supplied by the One UI host
+        assertNull(hk16.file("nfcservices_payload.img")) // supplied by the One UI host
         assertEquals(hk16.names.size, hk16.names.toSet().size)
         assertEquals(PackageSets.HYPER_HK.omitted, hk16.omitted)
         val nt16 = PackageSets.NOTHING_A_A16
