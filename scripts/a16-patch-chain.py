@@ -11,9 +11,9 @@ def main(root):
         sys.exit("a16-patch-chain: A16_CHAIN is empty")
     dirs = set()
     for item in chain:
-        mode, sep, path = item.partition(":")
+        mode, sep, path = item.partition("=")
         if not sep or mode not in ("required", "optional") or not path:
-            sys.exit("a16-patch-chain: expected required:path or optional:path")
+            sys.exit("a16-patch-chain: expected required=path or optional=path")
         name = os.path.basename(path)
         result = subprocess.run(["python3", "-I", path, root], capture_output=True, text=True)
         for line in result.stderr.splitlines():
