@@ -32,6 +32,13 @@ jobs:
       - name: Install Android build tools for A16 framework extraction
         run: sdkmanager "platform-tools" "build-tools;35.0.0"
       - uses: gradle/actions/setup-gradle@v4
+      - name: Restore pinned HyperOS inputs cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            out/c9dbf413b8d4cd14387b2cac68b6d5a62a160c920f7b63dc55f07216828258b7.OneOS_HyperOS4_Global.img.gz
+            out/overlays_hyperos_hk_r7
+          key: hyperos4-inputs-${{ hashFiles('app-android/packages/hyper-hk.sha256', 'app-android/core/model/src/main/kotlin/com/fahadali/oneos/core/model/Images.kt') }}
       - name: Check builder syntax
         run: |
           sh -n scripts/make-a16-set.sh
@@ -43,6 +50,13 @@ jobs:
       - name: Download SHA-verified HyperOS base assets and official SDK 37 image
         id: inputs
         run: python3 scripts/hyperos/fetch-a16-inputs.py >> "$GITHUB_OUTPUT"
+      - name: Save verified pinned HyperOS inputs cache
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            out/c9dbf413b8d4cd14387b2cac68b6d5a62a160c920f7b63dc55f07216828258b7.OneOS_HyperOS4_Global.img.gz
+            out/overlays_hyperos_hk_r7
+          key: hyperos4-inputs-${{ hashFiles('app-android/packages/hyper-hk.sha256', 'app-android/core/model/src/main/kotlin/com/fahadali/oneos/core/model/Images.kt') }}
       - name: Compose S22 Exynos A16 compatibility set
         run: scripts/hyperos/make-s22-a16-set.sh "${{ steps.inputs.outputs.source }}" "${{ steps.inputs.outputs.image }}" out/overlays_hyperos_hk_a16_r1
       - name: Remove raw guest image and prepare package manifest tests
