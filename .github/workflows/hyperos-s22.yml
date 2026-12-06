@@ -79,8 +79,18 @@ jobs:
       - name: Run model regression tests
         working-directory: app-android
         run: ./gradlew --no-daemon :core:model:test
-      - name: Build and stage the guest manager debug APK
-        run: bash scripts/build-guest-manager.sh --debug
+      - name: Stage the SHA-verified upstream guest manager
+        shell: bash
+        run: |
+          guest=out/overlays_hyperos_hk_a16_r1/OneOSGuest.apk
+          pin=app-android/packages/hyper-hk-a16.sha256
+          expected=$(awk '$2 == "OneOSGuest.apk" { print $1 }' "$pin")
+          actual=$(sha256sum "$guest" | awk '{ print $1 }')
+          if [[ -z "$expected" || "$actual" != "$expected" ]]; then
+            echo "Upstream HyperOS guest manager failed package SHA-256 verification" >&2
+            exit 1
+          fi
+          install -D -m 0644 "$guest" switcher/assets/guest_manager.apk
       - name: Build OneOS debug APK with HyperOS S22 package embedded
         working-directory: app-android
         run: ./gradlew --no-daemon :app:assembleFullDebug -Poneos.a17OnA16=true -Poneos.a17OnA16Suffix=hyperos4s22test1 -Poneos.hyperosS22=true -Poneos.packSets=true
