@@ -81,8 +81,8 @@ rm -rf "$FIXTURE"
 mkdir -p "$FIXTURE/input"
 printf 'OneOS EROFS extraction fixture\n' > "$FIXTURE/input/fixture.txt"
 "$MKFS_EROFS" "$FIXTURE/fixture.erofs" "$FIXTURE/input"
-"$EXTRACT_EROFS" --path=/fixture.txt --extract="$FIXTURE/output" "$FIXTURE/fixture.erofs"
-cmp "$FIXTURE/input/fixture.txt" "$FIXTURE/output/fixture.txt" || {
+"$EXTRACT_EROFS" --path=/fixture.txt --extract="$FIXTURE/output.txt" "$FIXTURE/fixture.erofs"
+cmp "$FIXTURE/input/fixture.txt" "$FIXTURE/output.txt" || {
     echo "fsck.erofs path-filtered extraction fixture did not match" >&2
     exit 1
 }
