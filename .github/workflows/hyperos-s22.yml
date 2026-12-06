@@ -37,4 +37,4 @@ jobs:
           bash -n scripts/make-a16-set.sh
           bash -n scripts/make-overlays.sh
           bash -n switcher/assets/guest_prepare.sh
-          bash -n switcher/assets/guest_root.sh
+          bash -n switcher/assets/guest_root
