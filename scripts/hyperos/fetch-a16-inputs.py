@@ -110,6 +110,7 @@ def prepare_base():
             continue
         if sha not in remotes:
             raise RuntimeError(f"no remote.txt source for pinned HyperOS package {name} ({sha})")
+        print(f"Fetching pinned upstream package: {name}", file=sys.stderr)
         get_asset(sha, remotes[sha], target)
     for line in pinfile.read_text().splitlines():
         line = line.strip()
@@ -143,6 +144,7 @@ def download_image():
     if raw.is_file() and digest(raw) == (raw_sha, raw_bytes):
         return raw
     raw.unlink(missing_ok=True)
+    print(f"Streaming official HyperOS image {gz_name} (compressed SHA-256 and SDK 37 raw SHA-256 are both pinned)", file=sys.stderr)
     request = urllib.request.Request(
         IMAGE_SOURCE.format(name=gz_name),
         headers={"User-Agent": "OneOS-HyperOS-S22-builder"},
@@ -175,3 +177,19 @@ def download_image():
         raise RuntimeError(f"official SDK 37 image download or verification failed: {error}") from error
     return raw
 
+
+def main():
+    src = prepare_base()
+    print(f"Verified upstream HyperOS package set: {src}", file=sys.stderr)
+    image = download_image()
+    print(f"Verified official HyperOS SDK 37 image: {image}", file=sys.stderr)
+    print(f"source={src}")
+    print(f"image={image}")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as error:
+        print(f"HyperOS input preparation failed: {error}", file=sys.stderr)
+        sys.exit(1)
