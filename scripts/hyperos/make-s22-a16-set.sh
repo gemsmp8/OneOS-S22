@@ -12,6 +12,9 @@ PIN="$ROOT/app-android/packages/hyper-hk.sha256"
 }
 # Preserve every Xiaomi guard and native asset byte-for-byte; only the generic
 # Android 17-on-16 source framework replacements and generated A16 assets may change.
+# guest_prox_hover is the A36 no-IR fallback and its guarded debounce target is
+# absent in HyperOS. Keep the S22's biometric follow-up guards in the chain.
+ONEOS_A16_SERVICE_PATCHES="optional=$ROOT/switcher/patches/guest_seh_touch_refresh.py optional=$ROOT/switcher/patches/guest_face_own.py" \
 A16_NOTE="HyperOS 4 Global SDK 37 on One UI 8 Android 16 (experimental Galaxy S22 Exynos)" \
     "$ROOT/scripts/make-a16-set.sh" "$SRC" "$IMG" "$OUT"
 rm -f "$OUT/tethering_payload.img"

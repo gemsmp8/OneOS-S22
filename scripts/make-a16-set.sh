@@ -50,7 +50,8 @@ extract_erofs_path() {
 SDK="${ANDROID_HOME:-/opt/android-sdk}"
 BT=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)
 P="$ROOT/switcher/patches"
-SERVICES_CHAIN="required=$P/a16_connectivity_compat.py required=$P/a16_call_listener_stub.py required=$P/a16_bootphase_connectivity.py optional=$P/guest_prox_hover.py optional=$P/guest_seh_touch_refresh.py optional=$P/guest_face_own.py"
+SERVICE_OPTIONAL_CHAIN=${ONEOS_A16_SERVICE_PATCHES:-"optional=$P/guest_prox_hover.py optional=$P/guest_seh_touch_refresh.py optional=$P/guest_face_own.py"}
+SERVICES_CHAIN="required=$P/a16_connectivity_compat.py required=$P/a16_call_listener_stub.py required=$P/a16_bootphase_connectivity.py $SERVICE_OPTIONAL_CHAIN"
 TELEPHONY_CHAIN="required=$P/a16_connectivity_compat.py optional=$P/guest_signal_gate.py"
 FRAMEWORK_CHAIN="required=$P/a16_connectivity_compat.py"
 # PackageSets.A16_EXTRA_PAYLOADS.
