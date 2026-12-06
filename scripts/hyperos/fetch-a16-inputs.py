@@ -34,7 +34,7 @@ def image_pins():
         raise RuntimeError("Images.kt has no HYPEROS_HONGKONG ImageRef")
     fields = match.group(1)
     def value(key):
-        found = re.search(rf"\b{key}\s*=\s*(?:"([^"]+)"|([0-9_]+)L?)", fields)
+        found = re.search(rf'\b{key}\s*=\s*(?:"([^"]+)"|([0-9_]+)L?)', fields)
         if not found:
             raise RuntimeError(f"HyperOS image pin is missing {key}")
         return found.group(1) or found.group(2).replace("_", "")
