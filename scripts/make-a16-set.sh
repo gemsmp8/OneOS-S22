@@ -41,6 +41,11 @@ APKTOOL=${APKTOOL:-$(ls "$ROOT"/mysticgsi/tools/apktool/apktool.jar "$ROOT"/myst
 export APKTOOL
 DEBUGFS=$(command -v debugfs || echo /usr/sbin/debugfs)
 EXTRACT_EROFS=${EXTRACT_EROFS:-$ROOT/mysticgsi/tools/bin/Linux/x86_64/extract.erofs}
+[ -x "$EXTRACT_EROFS" ] || { echo "EROFS extractor not executable: $EXTRACT_EROFS (run scripts/hyperos/provision-build-tools.sh)" >&2; exit 2; }
+extract_erofs_path() {
+    image=$1; path=$2; dest=$3
+    "$EXTRACT_EROFS" --path="$path" --extract="$dest" "$image"
+}
 SDK="${ANDROID_HOME:-/opt/android-sdk}"
 BT=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)
 P="$ROOT/switcher/patches"
@@ -180,7 +185,7 @@ done
 LIB=lib64/libcom.android.tethering.connectivity_native.so
 apex_payload tethering "$WORK/t.img" >/dev/null || { echo "the image has no tethering module" >&2; exit 1; }
 if [ "$(od -An -tx4 -j1024 -N4 "$WORK/t.img" | tr -d ' ')" = e0f5e1e2 ]; then
-    "$EXTRACT_EROFS" -i "$WORK/t.img" -X "/$LIB" -o "$WORK/t" -s >/dev/null 2>&1 || true
+    extract_erofs_path "$WORK/t.img" "/$LIB" "$WORK/t"
     CN=$(find "$WORK/t" -name "$(basename "$LIB")" -type f 2>/dev/null | head -1)
 else
     "$DEBUGFS" -R "dump /$LIB $WORK/cn.so" "$WORK/t.img" 2>/dev/null
@@ -198,7 +203,8 @@ if [ -f "$SRC/oneos-apex-requires.txt" ]; then
         rm -f "$WORK/m.pb"
         "$DEBUGFS" -R "dump /apex_manifest.pb $WORK/m.pb" "$p" 2>/dev/null || true
         if [ ! -s "$WORK/m.pb" ] && [ "$(od -An -tx4 -j1024 -N4 "$p" | tr -d ' ')" = e0f5e1e2 ]; then
-            rm -rf "$WORK/pb" && "$EXTRACT_EROFS" -i "$p" -X /apex_manifest.pb -o "$WORK/pb" -s >/dev/null 2>&1 || true
+            rm -rf "$WORK/pb"
+            extract_erofs_path "$p" /apex_manifest.pb "$WORK/pb"
             f=$(find "$WORK/pb" -name apex_manifest.pb -type f 2>/dev/null | head -1)
             [ -n "$f" ] && cp "$f" "$WORK/m.pb"
         fi

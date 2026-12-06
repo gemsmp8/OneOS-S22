@@ -19,7 +19,7 @@ jobs:
           ref: ${{ github.ref }}
           persist-credentials: true
       - name: Install image extraction tools
-        run: sudo apt-get update && sudo apt-get install -y e2fsprogs gzip unzip
+        run: sudo apt-get update && sudo apt-get install -y e2fsprogs gzip unzip build-essential autoconf automake libtool pkg-config curl git liblz4-dev liblzma-dev libzstd-dev libdeflate-dev zlib1g-dev uuid-dev
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -27,6 +27,8 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
+      - name: Provision verified Apktool and pinned EROFS tools
+        run: bash scripts/hyperos/provision-build-tools.sh
       - name: Install Android build tools for A16 framework extraction
         run: sdkmanager "platform-tools" "build-tools;35.0.0"
       - uses: gradle/actions/setup-gradle@v4
@@ -36,6 +38,7 @@ jobs:
           sh -n scripts/hyperos/make-s22-a16-set.sh
           bash -n scripts/make-overlays.sh
           bash -n switcher/assets/guest_prepare.sh
+          bash -n scripts/hyperos/provision-build-tools.sh
           python3 -c "import ast,pathlib; ast.parse(pathlib.Path('scripts/a16-patch-chain.py').read_text()); ast.parse(pathlib.Path('scripts/hyperos/fetch-a16-inputs.py').read_text())"
       - name: Download SHA-verified HyperOS base assets and official SDK 37 image
         id: inputs
