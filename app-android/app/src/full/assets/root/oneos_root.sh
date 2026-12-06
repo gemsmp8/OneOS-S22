@@ -145,6 +145,8 @@ IMAGE_SDK=37
 # runtime by name and signature (RUNTIME_CODES), and IGateKeeperService codes 1-6 are the same in AOSP Android 16
 # and One UI 9.5; its camera codes are One UI 9.0's, so guest_prepare.sh keeps the camera off there.
 ONEOS_A17_ON_A16=0
+# Enabled only by the explicit S22 HyperOS tester APK build.
+ONEOS_HYPEROS_S22=0
 # 0.5.57 testing APK only (owner 12-03: "post a test apk with EvoX in testing topic"): with -Poneos.aospOnA16=true the
 # Gradle build's copy says 1 here too, and a17_on_a16_set routes Evolution X on the S22s held on One UI 8 to its One UI 8
 # set (evox-a16), as Profiles.withAospOnA16 offers it. 0 in every other build: that pair is refused as before.
@@ -908,6 +910,13 @@ A17_ON_A16_PROFILES="a06 a07-5g a24 a25 a33 a53 e55 s-fe-9925 s-fe-8450 s-plus-9
 # ColorOS 17 (Find X9 Ultra IN) on the S22s held on One UI 8 (0.5.51, owner): its One UI 8 set, as Profiles.withColorOsOnA16.
 COLOROS_A16_PROFILES="s-9925 s-8450 s-plus-9925 s-plus-8450 s-ultra-9925 s-ultra-8450 s-ultra-8450-jp s-8450-jp s-8450-dcm s-ultra-8450-dcm"
 a17_on_a16_set() { # <profile> <image>
+    # HyperOS A16 set exists only for the S22 Exynos profile on Android 16.
+    if [ "$ONEOS_A17_ON_A16" = 1 ] && [ "$ONEOS_HYPEROS_S22" = 1 ] &&
+       [ "$1" = s-9925 ] && [ "$2" = hyperos-hongkong ]; then
+        host_sdk=$(getprop ro.build.version.sdk 2>/dev/null)
+        [ "$host_sdk" = 36 ] || return 1
+        echo hyper-hk-a16; return 0
+    fi
     if [ "$ONEOS_A17_ON_A16" = 1 ] && [ "$2" = coloros17-findx9u-in-1105 ] && in_list "$1" "$COLOROS_A16_PROFILES"; then
         echo x9u-in-1105-a16; return 0
     fi
@@ -968,7 +977,7 @@ set_files() {
         pixel-f8) echo "$SET_PIXEL Fold8PixelSystemUI.apk Fold8AngleRelay.dex Fold8PixelUnfold.apk yogi-services_patched.jar libbootanimation_preapex_patched.so OneOSPixelLauncher.apk" ;;
         pixel-sultra) echo "$SET_PIXEL OneOSPixelSystemUI.apk OneOSPixelLauncher.apk framework_patched_oneui95.jar libcamera_client_patched_oneui95.so" ;;
         hyper-f8u) echo "$SET_HYPEROS framework_patched_oneui95.jar libcamera_client_patched_oneui95.so" ;;
-        hyper-hk) echo "$SET_HYPERHK framework_patched_oneui95.jar libcamera_client_patched_oneui95.so" ;;
+        hyper-hk) echo "$SET_HYPERHK framework_patched_oneui95.jar libcamera_client_patched_oneui95.so" ;;\n        hyper-hk-a16) echo "$SET_HYPERHK conscrypt_payload.img profiling_payload.img os.statsd_payload.img media_payload.img media.swcodec_payload.img resolv_payload.img ipsec_payload.img uwb_payload.img devicelock_payload.img scheduling_payload.img neuralnetworks_payload.img tzdata_payload.img uprobestats_payload.img tethering_connectivity_native_a17.so nfcservices_payload.img npumanager_payload.img telephonycore_payload.img webapp_payload.img framework_patched_oneui8.jar framework_patched_oneui85.jar" ;;
         nothing-f8u) echo "$SET_NOTHING framework_patched_oneui95.jar libcamera_client_patched_oneui95.so" ;;
         nothing-a) echo "$SET_NOTHINGA" ;;
         # Nothing OS 5 on One UI 8 (0.5.59, pull request #416, the S22s): the nothing-a files, the image's Android 17
@@ -1004,7 +1013,7 @@ set_image() {
         pixel-f8u|pixel-f8) echo pixel11fold-yogi ;;
         pixel-sultra) echo pixel11pro-kodiak ;;
         hyper-f8u) echo hyperos-lhasa ;;
-        hyper-hk) echo hyperos-hongkong ;;
+        hyper-hk) echo hyperos-hongkong ;;\n        hyper-hk-a16) echo hyperos-hongkong ;;
         nothing-f8u) echo nothingos5-metroid ;;
         nothing-a) echo nothingos5-asteroids ;;
         nothing-a-a16) echo nothingos5-asteroids ;;

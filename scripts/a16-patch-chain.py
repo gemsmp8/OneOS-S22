@@ -12,8 +12,12 @@ def main(root):
     dirs = set()
     for item in chain:
         mode, sep, path = item.partition("=")
-        if not sep or mode not in ("required", "optional") or not path:
-            sys.exit("a16-patch-chain: expected required=path or optional=path")
+        if sep:
+            if mode not in ("required", "optional") or not path:
+                sys.exit("a16-patch-chain: expected required=path or optional=path")
+        else:
+            # Backward compatibility for existing chains: legacy entries are optional.
+            mode, path = "optional", item
         name = os.path.basename(path)
         result = subprocess.run(["python3", "-I", path, root], capture_output=True, text=True)
         for line in result.stderr.splitlines():

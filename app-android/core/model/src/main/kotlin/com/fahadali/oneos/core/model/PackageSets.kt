@@ -170,6 +170,7 @@ object PackageSets {
     const val ID_PIXEL_SULTRA = "pixel-sultra"
     const val ID_HYPER_F8U = "hyper-f8u"
     const val ID_HYPER_HK = "hyper-hk"
+    const val ID_HYPER_HK_A16 = "hyper-hk-a16"
     const val ID_PIXEL9_SULTRA = "pixel9-sultra"
     const val ID_INFINITYX = "infinityx"
     const val ID_NOTHING_F8U = "nothing-f8u"
@@ -1064,7 +1065,7 @@ object PackageSets {
      * too, against the One UI 9 rule (its BPF maps are One UI's loader's), as the experiment.
      */
     /** Sets only a tester build's profiles offer (no APK series packs them; a tester build packs every set). */
-    val TESTER_ONLY: Set<String> = setOf(ID_ONEUI95_A16, ID_X9U_IN_1105_A16, ID_EVOX_A16, ID_NOTHING_A_A16)
+    val TESTER_ONLY: Set<String> = setOf(ID_ONEUI95_A16, ID_X9U_IN_1105_A16, ID_EVOX_A16, ID_NOTHING_A_A16, ID_HYPER_HK_A16)
 
     val ONEUI95_A16 = ONEUI95.copy(
         id = ID_ONEUI95_A16,
@@ -1222,7 +1223,18 @@ object PackageSets {
         approxBytes = 1_017_051_221L,
     )
 
-    val ALL: List<PackageSet> = listOf(N6_GLOBAL_F8, N6_F8U, X9U_IN_1105_SULTRA, PIXEL_F8U, PIXEL_SULTRA, PIXEL_F8, PIXEL9_SULTRA, INFINITYX, HYPER_F8U, HYPER_HK, NOTHING_F8U, NOTHING_A, OXYGEN16, OXYGEN17_PAD, ORIGINOS, LINEAGE, ONEUI95, ONEUI95_F8, ONEUI95_A16, X9U_IN_1105_A16, NOTHING_A_A16, PIXELOS, EVOX, EVOX_A16)
+
+    val HYPER_HK_A16 = HYPER_HK.copy(
+        id = ID_HYPER_HK_A16, sourceDir = "out/overlays_hyperos_hk_a16_r1",
+        files = (HYPER_HK.files - CAM95.toSet()) + A16_EXTRA_PAYLOADS.map { PackageFile("${it}_payload.img", FileRole.APEX_PAYLOAD) } +
+            PackageFile(A17_CONNECTIVITY_NATIVE, FileRole.GUEST_FIX) +
+            X9U_A16_OWN_PAYLOADS.map { PackageFile("${it}_payload.img", FileRole.APEX_PAYLOAD) } +
+            PackageFile("framework_patched_oneui8.jar", FileRole.GUARD_JAR) +
+            PackageFile("framework_patched_oneui85.jar", FileRole.GUARD_JAR),
+        // Conservative cap used by the preflight storage check: each added/rebuilt file is receive-limited to 256 MiB.
+        approxBytes = HYPER_HK.approxBytes + (A16_EXTRA_PAYLOADS.size + X9U_A16_OWN_PAYLOADS.size + 5) * 268_435_456L,
+    )
+    val ALL: List<PackageSet> = listOf(N6_GLOBAL_F8, N6_F8U, X9U_IN_1105_SULTRA, PIXEL_F8U, PIXEL_SULTRA, PIXEL_F8, PIXEL9_SULTRA, INFINITYX, HYPER_F8U, HYPER_HK, NOTHING_F8U, NOTHING_A, OXYGEN16, OXYGEN17_PAD, ORIGINOS, LINEAGE, ONEUI95, ONEUI95_F8, ONEUI95_A16, X9U_IN_1105_A16, NOTHING_A_A16, PIXELOS, EVOX, EVOX_A16, HYPER_HK_A16)
 
     fun byId(id: String, sets: List<PackageSet> = ALL): PackageSet? = sets.firstOrNull { it.id == id }
 }

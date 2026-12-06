@@ -36,6 +36,9 @@ object Experimental {
     @Volatile
     var aospOnA16: Boolean = false
 
+    @Volatile
+    var hyperOsS22: Boolean = false
+
     /** The AOSP-family images an S22 on One UI 8 may run in a [aospOnA16] build, each only with its One UI 8 set. */
     val AOSP_A16_SETS: Map<String, String> = mapOf(Images.ID_EVOX_GARNET to PackageSets.ID_EVOX_A16)
 
@@ -65,6 +68,7 @@ object Experimental {
         on && hostSdk == A16_HOST_SDK && image != null && image.sdk == A17_IMAGE_SDK &&
             (image.id == Images.ID_ONEUI95 || (image.id == Images.ID_FIND_X9U_IN_1105 && setId == PackageSets.ID_X9U_IN_1105_A16) ||
                 (image.id == Images.ID_NOTHING_ASTEROIDS && setId == PackageSets.ID_NOTHING_A_A16) ||
+                (image.id == Images.ID_HYPEROS_HONGKONG && setId == PackageSets.ID_HYPER_HK_A16 && hyperOsS22) ||
                 (setId != null && AOSP_A16_SETS[image.id] == setId))
 
     /** [profile] offers One UI 9.5 to this SDK [hostSdk] phone in a build with [on] (no system chosen yet). */

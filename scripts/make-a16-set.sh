@@ -44,9 +44,9 @@ EXTRACT_EROFS=${EXTRACT_EROFS:-$ROOT/mysticgsi/tools/bin/Linux/x86_64/extract.er
 SDK="${ANDROID_HOME:-/opt/android-sdk}"
 BT=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)
 P="$ROOT/switcher/patches"
-SERVICES_CHAIN="required:$P/a16_connectivity_compat.py required:$P/a16_call_listener_stub.py required:$P/a16_bootphase_connectivity.py optional:$P/guest_prox_hover.py optional:$P/guest_seh_touch_refresh.py optional:$P/guest_face_own.py"
-TELEPHONY_CHAIN="required:$P/a16_connectivity_compat.py optional:$P/guest_signal_gate.py"
-FRAMEWORK_CHAIN="required:$P/a16_connectivity_compat.py"
+SERVICES_CHAIN="required=$P/a16_connectivity_compat.py required=$P/a16_call_listener_stub.py required=$P/a16_bootphase_connectivity.py optional=$P/guest_prox_hover.py optional=$P/guest_seh_touch_refresh.py optional=$P/guest_face_own.py"
+TELEPHONY_CHAIN="required=$P/a16_connectivity_compat.py optional=$P/guest_signal_gate.py"
+FRAMEWORK_CHAIN="required=$P/a16_connectivity_compat.py"
 # PackageSets.A16_EXTRA_PAYLOADS.
 EXTRA_PAYLOADS="conscrypt profiling os.statsd media media.swcodec resolv ipsec uwb devicelock scheduling neuralnetworks tzdata uprobestats"
 for j in services_patched.jar framework_patched.jar telephony-common_patched.jar guards.txt; do

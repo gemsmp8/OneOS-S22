@@ -50,6 +50,7 @@ gradle.taskGraph.whenReady {
 }
 // 0.5.57: -Poneos.aospOnA16=true (the Evolution X testing APK, aospOnA16 below) asked for; read here for packageSets.
 val aospOnA16Requested: Boolean = (findProperty("oneos.aospOnA16") as String?)?.trim() == "true"
+val hyperOsS22Requested: Boolean = (findProperty("oneos.hyperosS22") as String?)?.trim() == "true"
 // Every set carries OneOSGuest.apk (app-android/guest, the in-guest "Back to
 // One UI" app; the ColorOS sets since their 2026-10-25 rebuild), and
 // guest_prepare.sh puts it in the guest's /oem/app.
@@ -110,6 +111,7 @@ val packageSets: Map<String, Pair<File, List<String>>> = linkedMapOf(
     // with EvoX in testing topic"): Evolution X on the S22s held on One UI 8, the evox r5 files for One UI 8
     // (scripts/make-a16-set.sh). Left out of every other build, so they neither list it nor need its files uploaded.
     if (aospOnA16Requested) put("evox-a16", File(repoRoot, "out/overlays_evox_a16_r5") to listOf("tethering_payload.img", "cellbroadcast_payload.img"))
+    if (hyperOsS22Requested) put("hyper-hk-a16", File(repoRoot, "out/overlays_hyperos_hk_a16_r1") to listOf("tethering_payload.img"))
 }
 // The series downloads (0.4.25): -Poneos.series=<id> packs only the sets that
 // app-android/packages/series.txt lists for it (ApkSeries keeps the same lists,
@@ -136,7 +138,9 @@ val setRemoteIds: Map<String, String> = File(packagesDir, "remote.txt").takeIf {
             ?: throw GradleException("packages/remote.txt: not a '<sha256> <source>[,<source>...]' line: $l")
         m.groupValues[1] to m.groupValues[2]
     } ?: emptyMap()
-val packedSets: Set<String> = if (seriesId == null) {
+val packedSets: Set<String> = if (hyperOsS22Requested && seriesId == null) {
+    setOf("hyper-hk-a16")
+} else if (seriesId == null) {
     packageSets.keys
 } else {
     val sets = seriesSets[seriesId] ?: throw GradleException("oneos.series: '$seriesId' is not in packages/series.txt (${seriesSets.keys})")
@@ -256,6 +260,8 @@ val aospOnA16: Boolean = a17OnA16 && aospOnA16Requested
 val a17OnA16Suffix: String? = (findProperty("oneos.a17OnA16Suffix") as String?)?.trim()?.takeIf { it.isNotEmpty() }
 if (a17OnA16Suffix != null && !Regex("[a-z0-9]{1,24}").matches(a17OnA16Suffix)) throw GradleException("oneos.a17OnA16Suffix: '$a17OnA16Suffix' is not a short lowercase word")
 if (aospOnA16Requested && !a17OnA16) throw GradleException("oneos.aospOnA16 needs the One UI 8 tester switch (drop -Poneos.a17OnA16=false)")
+if (hyperOsS22Requested && !a17OnA16) throw GradleException("oneos.hyperosS22 needs the One UI 8 tester switch")
+if (hyperOsS22Requested && a17OnA16Suffix == null) throw GradleException("oneos.hyperosS22 requires oneos.a17OnA16Suffix for an experimental APK")
 if (aospOnA16 && a17OnA16Suffix == null) throw GradleException("oneos.aospOnA16 is for testing APKs: give it -Poneos.a17OnA16Suffix=<word> too")
 val fullAssetsSource: File = file("src/full/assets")
 val fullAssetsA17OnA16: File = layout.buildDirectory.dir("generated/oneos/a17OnA16/assets").get().asFile
@@ -267,6 +273,11 @@ if (a17OnA16) {
     val off = "\nONEOS_A17_ON_A16=0\n"
     if (Regex(Regex.escape(off)).findAll(text).count() != 1) throw GradleException("oneos_root.sh: expected exactly one line ONEOS_A17_ON_A16=0")
     var tester = text.replace(off, "\nONEOS_A17_ON_A16=1\n")
+    if (hyperOsS22Requested) {
+        val hyperOff = "\nONEOS_HYPEROS_S22=0\n"
+        if (Regex(Regex.escape(hyperOff)).findAll(tester).count() != 1) throw GradleException("oneos_root.sh: expected exactly one line ONEOS_HYPEROS_S22=0")
+        tester = tester.replace(hyperOff, "\nONEOS_HYPEROS_S22=1\n")
+    }
     if (aospOnA16) {
         val aospOff = "\nONEOS_AOSP_ON_A16=0\n"
         if (Regex(Regex.escape(aospOff)).findAll(tester).count() != 1) throw GradleException("oneos_root.sh: expected exactly one line ONEOS_AOSP_ON_A16=0")
@@ -634,6 +645,7 @@ android {
             buildConfigField("boolean", "A17_ON_A16", "$a17OnA16")
             buildConfigField("boolean", "COLOROS_ON_A16", "$colorOsOnA16")
             buildConfigField("boolean", "AOSP_ON_A16", "$aospOnA16")
+            buildConfigField("boolean", "HYPEROS_S22", "$hyperOsS22Requested")
             val suffix = (seriesId?.let { "-$it" } ?: "") + (if (a17OnA16 && a17OnA16Suffix != null) "-$a17OnA16Suffix" else "")
             if (suffix.isNotEmpty()) versionNameSuffix = suffix
             for ((id, _) in packageSets) {

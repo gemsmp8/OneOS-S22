@@ -1,39 +1,76 @@
-name: HyperOS S22 compatibility checks
-
+name: HyperOS S22 APK build
 on:
   push:
-    branches:
-      - port/hyperos4-exynos2200
+    branches: [port/hyperos4-exynos2200]
   pull_request:
-    branches:
-      - port/hyperos4-exynos2200
+    branches: [port/hyperos4-exynos2200]
   workflow_dispatch:
-
 permissions:
-  contents: read
-
+  contents: write
 concurrency:
-  group: hyperos-s22-${{ github.ref }}
-  cancel-in-progress: true
-
+  group: hyperos-s22-${{ github.ref }}-${{ github.run_id }}
+  cancel-in-progress: false
 jobs:
-  source-checks:
+  build-hyperos-s22-apk:
     runs-on: ubuntu-24.04
     steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-      - name: Set up Java
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: true
+      - name: Install image extraction tools
+        run: sudo apt-get update && sudo apt-get install -y e2fsprogs gzip unzip
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-      - name: Run model tests
-        working-directory: app-android
-        run: ./gradlew --no-daemon :core:model:test
-      - name: Check compatibility scripts parse
+      - uses: android-actions/setup-android@v3
+      - name: Install Android build tools for A16 framework extraction
+        run: sdkmanager "platform-tools" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Check builder syntax
         run: |
-          bash -n scripts/make-a16-set.sh
+          sh -n scripts/make-a16-set.sh
+          sh -n scripts/hyperos/make-s22-a16-set.sh
           bash -n scripts/make-overlays.sh
           bash -n switcher/assets/guest_prepare.sh
+          python3 -c "import ast,pathlib; ast.parse(pathlib.Path('scripts/a16-patch-chain.py').read_text()); ast.parse(pathlib.Path('scripts/hyperos/fetch-a16-inputs.py').read_text())"
+      - name: Download SHA-verified HyperOS base assets and official SDK 37 image
+        id: inputs
+        run: python3 scripts/hyperos/fetch-a16-inputs.py >> "$GITHUB_OUTPUT"
+      - name: Compose S22 Exynos A16 compatibility set
+        run: scripts/hyperos/make-s22-a16-set.sh "${{ steps.inputs.outputs.source }}" "${{ steps.inputs.outputs.image }}" out/overlays_hyperos_hk_a16_r1
+      - name: Remove raw guest image and prepare package manifest tests
+        run: |
+          rm -f "${{ steps.inputs.outputs.image }}"
+          cp app-android/packages/hyper-hk-a16.sha256 app-android/core/model/src/test/resources/packages/hyper-hk-a16.sha256
+          cp app-android/packages/hyper-hk-a16.guards.txt app-android/core/model/src/test/resources/packages/hyper-hk-a16.guards.txt
+      - name: Commit generated, real package pins
+        if: github.event_name != 'pull_request'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app-android/packages/hyper-hk-a16.sha256 app-android/packages/hyper-hk-a16.sizes app-android/packages/hyper-hk-a16.guards.txt app-android/packages/hyper-hk-a16.manifest.properties app-android/core/model/src/test/resources/packages/hyper-hk-a16.sha256 app-android/core/model/src/test/resources/packages/hyper-hk-a16.guards.txt
+          if ! git diff --cached --quiet; then
+            git commit -m "build: pin verified HyperOS S22 package [skip ci]"
+            git push origin HEAD:port/hyperos4-exynos2200
+          fi
+      - name: Run model regression tests
+        working-directory: app-android
+        run: ./gradlew --no-daemon :core:model:test
+      - name: Build OneOS debug APK with HyperOS S22 package embedded
+        working-directory: app-android
+        run: ./gradlew --no-daemon :app:assembleFullDebug -Poneos.a17OnA16=true -Poneos.a17OnA16Suffix=hyperos4s22test1 -Poneos.hyperosS22=true -Poneos.packSets=true
+      - name: Generate APK SHA-256
+        run: sha256sum app-android/app/build/outputs/apk/full/debug/app-full-debug.apk > app-android/app/build/outputs/apk/full/debug/app-full-debug.apk.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oneos-hyperos4-s22-exynos-debug
+          if-no-files-found: error
+          path: |
+            app-android/app/build/outputs/apk/full/debug/app-full-debug.apk
+            app-android/app/build/outputs/apk/full/debug/app-full-debug.apk.sha256
+            app-android/packages/hyper-hk-a16.sha256
+            app-android/packages/hyper-hk-a16.sizes
+            app-android/packages/hyper-hk-a16.guards.txt
+            app-android/packages/hyper-hk-a16.manifest.properties

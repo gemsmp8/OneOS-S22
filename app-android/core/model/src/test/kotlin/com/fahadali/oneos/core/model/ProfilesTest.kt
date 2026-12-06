@@ -801,6 +801,14 @@ class ProfilesTest {
      * image), untested; not on the phones held on One UI 8, whose only system is OxygenOS 16 (SDK 36).
      */
     @Test
+    fun hyperOsS22ProfileIsOptInAndExact() {
+        assertNull(Profiles.S_9925.choice(Images.ID_HYPEROS_HONGKONG))
+        val profile = Profiles.withHyperOsS22(Profiles.STABLE, on = true).single { it.id == Profiles.ID_S_9925 }
+        assertEquals(PackageSets.ID_HYPER_HK_A16, profile.choice(Images.ID_HYPEROS_HONGKONG)!!.packageSetId)
+        assertEquals(FormFactor.BAR, profile.form)
+    }
+
+    @Test
     fun oneUi95IsLastOnEveryOneUi9Phone() {
         for (p in Profiles.BUILT_IN) {
             // 0.5.35: the Z Fold8 takes its own set with Josh's Fold8 files (PackageSets.ONEUI95_F8).

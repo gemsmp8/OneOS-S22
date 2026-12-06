@@ -1604,6 +1604,15 @@ object Profiles {
         }
     }
 
+    fun withHyperOsS22(profiles: List<PhoneProfile>, on: Boolean = Experimental.hyperOsS22): List<PhoneProfile> =
+        if (!on) profiles else profiles.map { p ->
+            if (p.id != ID_S_9925 || !p.enabled || p.choices.any { it.imageId == Images.ID_HYPEROS_HONGKONG }) p
+            else {
+                val at = p.choices.indexOfFirst { it.imageId == Images.ID_ONEUI95 }.let { if (it < 0) p.choices.size else it + 1 }
+                p.copy(choices = p.choices.subList(0, at) + ImageChoice(Images.ID_HYPEROS_HONGKONG, PackageSets.ID_HYPER_HK_A16, tested = false) + p.choices.subList(at, p.choices.size))
+            }
+        }
+
     /**
      * The profiles this build switches: [STABLE], with [withOneUi95OnA16] and [withNothingOnA16] in an a17OnA16 build,
      * [withColorOsOnA16] as well in the ColorOS testing APK (Experimental.colorOsOnA16), and [withAospOnA16] in the 0.5.57 Evolution X
@@ -1615,6 +1624,7 @@ object Profiles {
             .let { if (Experimental.colorOsOnA16) withColorOsOnA16(it) else it }
             .let { withNothingOnA16(it) }
             .let { if (Experimental.aospOnA16) withAospOnA16(it) else it }
+            .let { withHyperOsS22(it) }
     }
 
     /**

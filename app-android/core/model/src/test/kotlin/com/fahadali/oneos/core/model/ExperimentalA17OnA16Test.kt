@@ -127,9 +127,21 @@ class ExperimentalA17OnA16Test {
     }
 
     /**
-     * Evolution X on the S22s (0.5.57 testing APK, [Experimental.aospOnA16]): its own One UI 8 set only, untested, after
-     * ColorOS 17; the plain evox set is refused on such a phone; no other phone takes it.
+     * HyperOS 4 Global appears only in the opt-in S22 Exynos tester profile.
      */
+    @Test
+    fun hyperOsGlobalOnOnlyTheExynosS22() {
+        val s22Only = Profiles.withHyperOsS22(Profiles.STABLE, on = true)
+        val p = s22Only.first { it.id == Profiles.ID_S_9925 }
+        val choice = p.choice(Images.ID_HYPEROS_HONGKONG)!!
+        assertEquals(PackageSets.ID_HYPER_HK_A16, choice.packageSetId)
+        assertFalse(choice.tested)
+        assertNull(s22Only.first { it.id == Profiles.ID_S_PLUS_9925 }.choice(Images.ID_HYPEROS_HONGKONG))
+        assertNull(s22Only.first { it.id == Profiles.ID_S_ULTRA_9925 }.choice(Images.ID_HYPEROS_HONGKONG))
+        assertNull(Profiles.withHyperOsS22(Profiles.STABLE, on = false).first { it.id == Profiles.ID_S_9925 }.choice(Images.ID_HYPEROS_HONGKONG))
+        assertFalse(Experimental.a17OnA16Pair(36, Images.HYPEROS_HONGKONG, on = true, setId = PackageSets.ID_HYPER_HK_A16))
+    }
+
     @Test
     fun evoxOnS22UltraOnOneUi8() {
         val cos = Profiles.withColorOsOnA16(tester)
