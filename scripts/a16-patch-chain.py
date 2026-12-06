@@ -1,11 +1,5 @@
 #!/usr/bin/env python3
-"""Run the Android 17-on-Android 16 patches with mandatory per-patcher validation.
-
-A16_CHAIN is a sequence of "required:path" or "optional:path". Required patchers must
-change at least one dex; optional patchers may be a no-op on a source build that lacks
-the target API. All patchers execute against the same decoded jar and any nonzero exit
-stops the build before the jar is rebuilt.
-"""
+"""Run Android 17-on-Android 16 patchers with mandatory per-patcher validation."""
 import os
 import subprocess
 import sys
