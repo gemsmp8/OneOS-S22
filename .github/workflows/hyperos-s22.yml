@@ -79,6 +79,8 @@ jobs:
       - name: Run model regression tests
         working-directory: app-android
         run: ./gradlew --no-daemon :core:model:test
+      - name: Build and stage the guest manager debug APK
+        run: bash scripts/build-guest-manager.sh --debug
       - name: Build OneOS debug APK with HyperOS S22 package embedded
         working-directory: app-android
         run: ./gradlew --no-daemon :app:assembleFullDebug -Poneos.a17OnA16=true -Poneos.a17OnA16Suffix=hyperos4s22test1 -Poneos.hyperosS22=true -Poneos.packSets=true
