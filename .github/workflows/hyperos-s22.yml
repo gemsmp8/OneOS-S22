@@ -110,7 +110,8 @@ jobs:
         working-directory: app-android
         run: ./gradlew --no-daemon :app:assembleFullDebug -Poneos.a17OnA16=true -Poneos.a17OnA16Suffix=hyperos4s22test1 -Poneos.hyperosS22=true -Poneos.packSets=true
       - name: Generate APK SHA-256
-        run: sha256sum app-android/app/build/outputs/apk/full/debug/app-full-debug.apk > app-android/app/build/outputs/apk/full/debug/app-full-debug.apk.sha256
+        run: |
+          sha256sum app-android/app/build/outputs/apk/full/debug/app-full-debug.apk | tee app-android/app/build/outputs/apk/full/debug/app-full-debug.apk.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: oneos-hyperos4-s22-exynos-debug
