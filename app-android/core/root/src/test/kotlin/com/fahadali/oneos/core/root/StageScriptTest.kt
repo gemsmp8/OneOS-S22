@@ -335,8 +335,9 @@ class StageScriptTest {
             val profile = Profiles.withHyperOsS22(listOf(Profiles.S_9925), on = true).single()
             val hyper = Stager(fr, profile, Images.ID_HYPEROS_HONGKONG)
             val adoption = hyper.begin("keep")
-            assertEquals("HyperOS keep must refuse an unprepared HyperOS stage", RootScript.EXIT_REFUSED, adoption.exit)
-            assertFalse(File(fr.stage, StageMarker.FILE_NAME).exists())
+            hyper.ok(adoption)
+            assertFalse(File(fr.stage, "data/system/packages.xml").exists())
+            assertTrue(File(fr.stage, "incoming/plan").readText().contains(Images.ID_HYPEROS_HONGKONG))
             assertColorOsUntouched()
 
             hyper.prepare("new")
