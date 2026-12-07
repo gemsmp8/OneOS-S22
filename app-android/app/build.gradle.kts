@@ -390,6 +390,16 @@ val rootScript: File = if (hyperOsStandaloneRequested) {
     isolatedHyperOsFile(baseRootScript, layout.buildDirectory.file("generated/hyperos-runtime/root/oneos_root.sh").get().asFile)
 } else baseRootScript
 
+// The tester source set supplies A16 assets, including its root script. For HyperOS,
+// replace that script in a private generated copy so packaged bytes equal the pin.
+val fullAssetsForHyperOs: File? = if (hyperOsStandaloneRequested) {
+    val copy = layout.buildDirectory.dir("generated/hyperos-runtime/full-assets").get().asFile
+    copy.deleteRecursively()
+    fullAssetsA17OnA16.copyRecursively(copy)
+    File(copy, "root/oneos_root.sh").writeBytes(rootScript.readBytes())
+    copy
+} else null
+
 val scriptsList: String = renderShaList(runtimeSessionScripts.filterKeys { hasGuestManager || it != "guest_manager.apk" }.mapValues { (n, f) ->
     if (!f.isFile) throw GradleException("session script missing: $f (build the guest APK with scripts/build-guest-manager.sh first)")
     sha256(f)
@@ -403,6 +413,12 @@ tasks.register("testHyperOsStandaloneRuntimeIsolation") {
         check(hyperOsStandaloneRequested) { "Run with -Poneos.hyperosS22=true" }
         check("com.fahadali.oneos.hyperos" != "com.fahadali.oneos") { "HyperOS application ID must differ" }
         val root = rootScript.readText()
+        if (hyperOsStandaloneRequested) {
+            val packagedRoot = File(fullAssetsForHyperOs ?: error("HyperOS asset source is missing"), "root/oneos_root.sh")
+            check(packagedRoot.readBytes().contentEquals(rootScript.readBytes())) {
+                "HyperOS asset source must package the exact root script pinned in BuildConfig"
+            }
+        }
         check("/data/local/tmp/oneos-hyperos" in root) { "HyperOS root script does not use its dedicated stage" }
         check("/data/local/tmp/oneos/" !in root) { "HyperOS root script still references the original OneOS stage" }
         check("oneos-hyperos.old-" in root && "oneos.old-" !in root) {
@@ -816,7 +832,7 @@ android {
         }
     }
     // Tester build: the full edition's assets from the copy with ONEOS_A17_ON_A16=1 (above), in place of src/full/assets.
-    if (a17OnA16) sourceSets.getByName("full").assets.setSrcDirs(listOf(fullAssetsA17OnA16))
+    if (a17OnA16) sourceSets.getByName("full").assets.setSrcDirs(listOf(fullAssetsForHyperOs ?: fullAssetsA17OnA16))
 
     buildTypes {
         create("hyperos") {
