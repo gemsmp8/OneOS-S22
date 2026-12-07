@@ -288,6 +288,7 @@ class StageScriptTest {
         var text = Shipped.rootScript.readText()
             .replace("/data/local/tmp/lineage_stage", "/data/local/tmp/oneos-hyperos-legacy")
             .replace("/data/local/tmp/oneos", "/data/local/tmp/oneos-hyperos")
+            .replace("oneos_logs", "oneos-hyperos_logs")
             .replace("lineage_stage", "oneos-hyperos-legacy")
             .replace("oneos.old-", "oneos-hyperos.old-")
             .replace("oneos.trash-", "oneos-hyperos.trash-")

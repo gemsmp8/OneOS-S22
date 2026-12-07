@@ -336,6 +336,7 @@ fun isolatedHyperOsFile(source: File, target: File): File {
     var isolated = original
         .replace("/data/local/tmp/lineage_stage", "/data/local/tmp/oneos-hyperos-legacy")
         .replace("/data/local/tmp/oneos", "/data/local/tmp/oneos-hyperos")
+        .replace("oneos_logs", "oneos-hyperos_logs")
         .replace("adb_watchdog", "oneos-hyperos_adb_watchdog")
         .replace("ims_watchdog", "oneos-hyperos_ims_watchdog")
         .replace("ui_activator", "oneos-hyperos_ui_activator")
