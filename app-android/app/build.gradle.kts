@@ -805,7 +805,7 @@ android {
             matchingFallbacks += listOf("debug")
         }
     }
-    sourceSets.getByName("hyperos").res.srcDir(layout.buildDirectory.dir("generated/hyperos-branding/res"))
+    sourceSets.getByName("hyperos").res.srcDir(hyperOsBranding)
 
     signingConfigs {
         if (releaseKeys != null) {
