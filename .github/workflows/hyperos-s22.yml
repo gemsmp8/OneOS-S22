@@ -91,7 +91,19 @@ jobs:
             exit 1
           fi
           install -D -m 0644 "$guest" switcher/assets/guest_manager.apk
+      - name: Check private SESL package credentials
+        env:
+          GH_PACKAGES_USER: ${{ vars.GH_PACKAGES_USER }}
+          GH_PACKAGES_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
+        run: |
+          if [[ -z "$GH_PACKAGES_USER" || -z "$GH_PACKAGES_TOKEN" ]]; then
+            echo "::error::Missing GH_PACKAGES_USER repository variable or GH_PACKAGES_TOKEN secret. OneOS SESL9 dependencies are private GitHub Packages artifacts; add a token authorized to read tribalfs packages before running the APK build."
+            exit 1
+          fi
       - name: Build OneOS debug APK with HyperOS S22 package embedded
+        env:
+          GH_PACKAGES_USER: ${{ vars.GH_PACKAGES_USER }}
+          GH_PACKAGES_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
         working-directory: app-android
         run: ./gradlew --no-daemon :app:assembleFullDebug -Poneos.a17OnA16=true -Poneos.a17OnA16Suffix=hyperos4s22test1 -Poneos.hyperosS22=true -Poneos.packSets=true
       - name: Generate APK SHA-256
