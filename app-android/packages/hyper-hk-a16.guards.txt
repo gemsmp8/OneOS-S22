@@ -24,8 +24,8 @@ f786400efceda164e04bb85c2ebe9477b6f688aeb06b724af06e95b57de2ebd5  service.increm
 # 0.5.49 (hyperos_hk_r6): framework_patched_oneui95.jar writes One UI 9.5's sixth CameraCompatibilityInfo field (switcher/patches/cci_oneui95.py; HyperOS on the S26 Ultra died on the five-field one)
 # 0.5.51 (hyperos_hk_r7): framework_patched_oneui95.jar also reads the sixth CameraCompatibilityInfo field (switcher/patches/cci_oneui95.py; S26 Ultra PixelOS 356d83de: six written, five read, no app started)
 # HyperOS 4 Global SDK 37 on One UI 8 Android 16 (experimental Galaxy S22 Exynos)
-09db8b23dd3195084dbec08b5dc8afa8ea429f754fc535cd554a8212c83c5293  services_patched.jar
-ac00b67adf94999e33bd0f4a7f26203f71a45a3e2f8504c1432c873df63357c6  framework_patched.jar
-c1ea53fe09ba4d571672a4907849c81e895142e2e20b41332a63cd9133f8de11  telephony-common_patched.jar
-c673a2c3a71d6753a007368033629c204f5b8ffaf5245b28187774a7bbeaae9d  framework_patched_oneui8.jar
-2d8fd7e1706d3195541dcf71a68b62e2bb124bef6941ae70aa618cb0c3d64586  framework_patched_oneui85.jar
+37cd121193f738b06e09df5a078cf566a129e568136b361256b7d6398945c855  services_patched.jar
+e496cd8a57e8cbbca112da8c67e293d75bebf0142af1501d755b8dfdf4e4cb86  framework_patched.jar
+4cda2cd3ff686741f0ae260c01113379e08780c01160a91602dc54a362a05830  telephony-common_patched.jar
+113d55554cc69f3650ba4141ec7c17bd625fd4a0515b39be74465dd8bc20fd59  framework_patched_oneui8.jar
+c04f7a37365836955a5b1bfef42792265b7177992f703c37c0b60913545d6307  framework_patched_oneui85.jar
