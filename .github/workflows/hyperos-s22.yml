@@ -78,10 +78,10 @@ jobs:
           fi
       - name: Run model regression tests
         working-directory: app-android
-        run: ./gradlew --no-daemon :core:model:test
-      - name: Verify package selection for the targeted HyperOS APK
+        run: ./gradlew --no-daemon :core:model:test :core:root:test
+      - name: Verify standalone HyperOS identity and runtime isolation
         working-directory: app-android
-        run: ./gradlew --no-daemon :app:testHyperOsS22PackageSelection -Poneos.hyperosS22=true -Poneos.a17OnA16=true -Poneos.a17OnA16Suffix=hyperos4s22test1
+        run: ./gradlew --no-daemon :app:testHyperOsS22PackageSelection :app:testHyperOsStandaloneRuntimeIsolation -Poneos.hyperosS22=true -Poneos.a17OnA16=true -Poneos.a17OnA16Suffix=hyperos4s22test1
       - name: Stage the SHA-verified upstream guest manager
         shell: bash
         run: |
@@ -103,23 +103,40 @@ jobs:
             echo "::error::Missing GH_PACKAGES_USER repository variable or GH_PACKAGES_TOKEN secret. OneOS SESL9 dependencies are private GitHub Packages artifacts; add a token authorized to read tribalfs packages before running the APK build."
             exit 1
           fi
-      - name: Build OneOS debug APK with HyperOS S22 package embedded
+      - name: Build standalone OneOS HyperOS APK with S22 package embedded
         env:
           GH_PACKAGES_USER: ${{ vars.GH_PACKAGES_USER }}
           GH_PACKAGES_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
         working-directory: app-android
-        run: ./gradlew --no-daemon :app:assembleFullDebug -Poneos.a17OnA16=true -Poneos.a17OnA16Suffix=hyperos4s22test1 -Poneos.hyperosS22=true -Poneos.packSets=true
+        run: ./gradlew --no-daemon :app:assembleFullHyperos -Poneos.a17OnA16=true -Poneos.a17OnA16Suffix=hyperos4s22test1 -Poneos.hyperosS22=true -Poneos.packSets=true
+      - name: Verify standalone APK identity
+        run: |
+          apk=app-android/app/build/outputs/apk/full/hyperos/app-full-hyperos.apk
+          actual=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p")
+          test "$actual" = com.fahadali.oneos.hyperos
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep -Fq "application-label:'OneOS HyperOS'"
+          echo "Verified applicationId and label: $actual / OneOS HyperOS"
+          stat -c "APK bytes: %s" "$apk"
+          gz_bytes=5626496228
+          raw_bytes=10482176000
+          set_bytes=$(awk '{ total += $2 } END { printf "%.0f", total }' app-android/packages/hyper-hk-a16.sizes)
+          apk_bytes=$(stat -c %s "$apk")
+          peak_bytes=$((gz_bytes + raw_bytes + set_bytes + apk_bytes))
+          reported_free_bytes=40361955164
+          awk -v peak="$peak_bytes" -v free="$reported_free_bytes" 'BEGIN { printf "Peak added storage estimate: %.2f GiB\nReported free storage: %.2f GiB\nRemaining headroom: %.2f GiB\n", peak/1073741824, free/1073741824, (free-peak)/1073741824 }' | tee storage-estimate.txt
       - name: Generate APK SHA-256
         run: |
-          sha256sum app-android/app/build/outputs/apk/full/debug/app-full-debug.apk | tee app-android/app/build/outputs/apk/full/debug/app-full-debug.apk.sha256
+          apk=app-android/app/build/outputs/apk/full/hyperos/app-full-hyperos.apk
+          sha256sum "$apk" | tee "$apk.sha256"
       - uses: actions/upload-artifact@v4
         with:
-          name: oneos-hyperos4-s22-exynos-debug
+          name: oneos-hyperos4-s22-exynos-standalone
           if-no-files-found: error
           path: |
-            app-android/app/build/outputs/apk/full/debug/app-full-debug.apk
-            app-android/app/build/outputs/apk/full/debug/app-full-debug.apk.sha256
+            app-android/app/build/outputs/apk/full/hyperos/app-full-hyperos.apk
+            app-android/app/build/outputs/apk/full/hyperos/app-full-hyperos.apk.sha256
             app-android/packages/hyper-hk-a16.sha256
             app-android/packages/hyper-hk-a16.sizes
             app-android/packages/hyper-hk-a16.guards.txt
             app-android/packages/hyper-hk-a16.manifest.properties
+            storage-estimate.txt

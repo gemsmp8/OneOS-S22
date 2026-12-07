@@ -51,6 +51,15 @@ gradle.taskGraph.whenReady {
 // 0.5.57: -Poneos.aospOnA16=true (the Evolution X testing APK, aospOnA16 below) asked for; read here for packageSets.
 val aospOnA16Requested: Boolean = (findProperty("oneos.aospOnA16") as String?)?.trim() == "true"
 val hyperOsS22Requested: Boolean = (findProperty("oneos.hyperosS22") as String?)?.trim() == "true"
+val hyperOsStandaloneRequested: Boolean = hyperOsS22Requested
+gradle.taskGraph.whenReady {
+    if (allTasks.any { it.project.path == ":app" && it.name.contains("FullHyperos") }) {
+        check(hyperOsStandaloneRequested) {
+            "The HyperOS build type requires -Poneos.hyperosS22=true so it uses the isolated runtime and profile"
+        }
+    }
+}
+
 // Every set carries OneOSGuest.apk (app-android/guest, the in-guest "Back to
 // One UI" app; the ColorOS sets since their 2026-10-25 rebuild), and
 // guest_prepare.sh puts it in the guest's /oem/app.
@@ -264,10 +273,6 @@ if (!hasGuestManager) {
         }
     }
 }
-val scriptsList: String = renderShaList(sessionScripts.filterKeys { hasGuestManager || it != "guest_manager.apk" }.mapValues { (n, f) ->
-    if (!f.isFile) throw GradleException("session script missing: $f (build the guest APK with scripts/build-guest-manager.sh first)")
-    sha256(f)
-})
 // The root script is the full edition's only (src/full); OneOS Probe has none.
 val rootScriptSource: File = file("src/full/assets/root/oneos_root.sh")
 
@@ -314,7 +319,104 @@ if (a17OnA16) {
     }
     copy.writeText(tester)
 }
-val rootScript: File = if (a17OnA16) File(fullAssetsA17OnA16, "root/oneos_root.sh") else rootScriptSource
+val hyperOsBranding = layout.buildDirectory.dir("generated/hyperos-branding/res").get().asFile
+if (hyperOsStandaloneRequested) {
+    File(hyperOsBranding, "values").mkdirs()
+    File(hyperOsBranding, "values/strings.xml").writeText("""<?xml version="1.0" encoding="utf-8"?><resources><string name="app_name">OneOS HyperOS</string></resources>""")
+    File(hyperOsBranding, "values-ru").mkdirs()
+    File(hyperOsBranding, "values-ru/strings.xml").writeText("""<?xml version="1.0" encoding="utf-8"?><resources><string name="app_name">OneOS HyperOS</string></resources>""")
+    File(hyperOsBranding, "drawable").mkdirs()
+    File(hyperOsBranding, "drawable/ic_launcher_background.xml").writeText("""<?xml version="1.0" encoding="utf-8"?><vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"><path android:fillColor="#111318" android:pathData="M0,0h108v108h-108z"/><path android:fillColor="#FF6900" android:pathData="M0,0h108v12h-108z"/></vector>""")
+    File(hyperOsBranding, "drawable/ic_launcher_foreground.xml").writeText("""<?xml version="1.0" encoding="utf-8"?><vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"><path android:fillColor="#FFFF6D00" android:pathData="M26,25h56v58h-56z"/><path android:fillColor="#FF111318" android:pathData="M40,39h28v30h-28z"/><path android:fillColor="#FFFF6D00" android:pathData="M48,31h12v46h-12z"/></vector>""")
+}
+val baseRootScript: File = if (a17OnA16) File(fullAssetsA17OnA16, "root/oneos_root.sh") else rootScriptSource
+
+fun isolatedHyperOsFile(source: File, target: File): File {
+    val original = source.readText()
+    var isolated = original
+        .replace("/data/local/tmp/lineage_stage", "/data/local/tmp/oneos-hyperos-legacy")
+        .replace("/data/local/tmp/oneos", "/data/local/tmp/oneos-hyperos")
+        .let { text ->
+            Regex("""com\.fahadali\.oneos(?![A-Za-z0-9._])""")
+                .replace(text, "com.fahadali.oneos.hyperos")
+                .replace("com.fahadali.oneos.hyperos/.ui.", "com.fahadali.oneos.hyperos/com.fahadali.oneos.ui.")
+        }
+    if (source.name == "oneos_switch.sh") {
+        val anchor = listOf(
+            "app_refuse() {",
+            "    [ \"\$APP\" = 1 ] && refuse \"\$*\"",
+            "    echo \"WARNING (no ONEOS_APP): \$*\"",
+            "}",
+        ).joinToString("\n", postfix = "\n")
+        check(anchor in isolated) { "oneos_switch.sh active-stage guard anchor changed" }
+        val guard = listOf(
+            "OTHER_ONEOS_STAGE=\"/data/local/tmp/oneos\"",
+            "if awk -v p=\"\$OTHER_ONEOS_STAGE\" '\$5 == p || index(\$5, p \"/\") == 1 { found = 1 } END { exit !found }' /proc/1/mountinfo /proc/self/mountinfo 2>/dev/null; then",
+            "    refuse \"active mounts under the original OneOS stage; return to One UI first\"",
+            "fi",
+        ).joinToString("\n", postfix = "\n")
+        isolated = isolated.replace(anchor, anchor + guard)
+    }
+    target.parentFile.mkdirs()
+    target.writeText(isolated)
+    return target
+}
+
+val hyperOsTextScripts = setOf(
+    "guest_runtime.sh", "oneos_switch.sh", "boot_status.sh", "guest_prepare.sh", "guest_start.sh",
+    "guest_props.sh", "return_to_oneui.sh", "libsec-ril-patch.sh", "check_host_apex.sh", "bridges.sh",
+    "fold8_coloros.sh", "fold8_pixel.sh", "guest_google.sh",
+)
+val runtimeSessionScripts: Map<String, File> = if (hyperOsStandaloneRequested) {
+    sessionScripts.mapValues { (name, source) ->
+        if (name in hyperOsTextScripts) {
+            isolatedHyperOsFile(source, layout.buildDirectory.file("generated/hyperos-runtime/${name}").get().asFile)
+        } else source
+    }
+} else sessionScripts
+
+val rootScript: File = if (hyperOsStandaloneRequested) {
+    isolatedHyperOsFile(baseRootScript, layout.buildDirectory.file("generated/hyperos-runtime/root/oneos_root.sh").get().asFile)
+} else baseRootScript
+
+val scriptsList: String = renderShaList(runtimeSessionScripts.filterKeys { hasGuestManager || it != "guest_manager.apk" }.mapValues { (n, f) ->
+    if (!f.isFile) throw GradleException("session script missing: $f (build the guest APK with scripts/build-guest-manager.sh first)")
+    sha256(f)
+})
+
+
+tasks.register("testHyperOsStandaloneRuntimeIsolation") {
+    group = "verification"
+    description = "Checks the standalone HyperOS app identity and isolated root/session paths."
+    doLast {
+        check(hyperOsStandaloneRequested) { "Run with -Poneos.hyperosS22=true" }
+        check("com.fahadali.oneos.hyperos" != "com.fahadali.oneos") { "HyperOS application ID must differ" }
+        val root = rootScript.readText()
+        check("/data/local/tmp/oneos-hyperos" in root) { "HyperOS root script does not use its dedicated stage" }
+        check("/data/local/tmp/oneos/" !in root) { "HyperOS root script still references the original OneOS stage" }
+        for ((name, file) in runtimeSessionScripts.filterKeys { it.endsWith(".sh") }) {
+            val text = file.readText()
+            check("/data/local/tmp/oneos/" !in text) {
+                "${name} still references the original OneOS runtime directory"
+            }
+        }
+        check(runtimeSessionScripts.getValue("oneos_switch.sh").readText().contains("active mounts under the original OneOS stage")) {
+            "HyperOS switch must refuse while the original OneOS stage has active mounts"
+        }
+        check(runtimeSessionScripts.getValue("oneos_switch.sh").readText()
+            .contains("com.fahadali.oneos.hyperos/com.fahadali.oneos.ui.GapSplashActivity")) {
+            "HyperOS handoff must target the original namespace class under the suffixed application ID"
+        }
+        val guestPrepare = runtimeSessionScripts.getValue("guest_prepare.sh").readText()
+        check("created*)" in guestPrepare && "exists*)" in guestPrepare &&
+            "appeared during setup; left alone" in guestPrepare) {
+            "HyperOS networking cleanup must only claim BPF objects created by this session"
+        }
+    }
+}
+
+
+
 
 /**
  * Imports the package sets and the session scripts into content-addressed
@@ -450,7 +552,7 @@ abstract class OneOsFilesTask : DefaultTask() {
             scriptSums[n] = sum
         }
         // A new file in switcher/assets is shipped or excluded on purpose, never silently.
-        val switcher = File(scripts.get().getValue("oneos_switch.sh")).parentFile
+        val switcher = File(packages.get().asFile, "../../switcher/assets")
         val unknown = switcher.listFiles()!!.filter { it.isFile }.map { it.name }.toSet() - scripts.get().keys - notShipped.get()
         if (unknown.isNotEmpty()) throw GradleException("switcher/assets has $unknown: add it to sessionScripts or switcherNotShipped in app/build.gradle.kts")
         File(setsDir, "scripts.sha256").writeText(render(scriptSums))
@@ -464,7 +566,7 @@ abstract class OneOsFilesTask : DefaultTask() {
         val rootTable = File(packages.get().asFile, "../app/src/full/assets/root/oneos_root.sh").readText()
         val pairs = Regex("\"([a-z0-9-]+) ([a-z0-9-]+)\"\\) echo ([a-z0-9-]+) ;;")
             .findAll(rootTable).map { it.groupValues.drop(1) }.toSet()
-        val imageHashes = Regex("""^\s+([a-z0-9-]+)\) echo "[0-9]+ ([0-9a-f]{64})" ;;$""", RegexOption.MULTILINE)
+        val imageHashes = Regex("""^\s+([a-z0-9-]+)\) echo "[0-9]+ ([0-9a-f]{64})" ;;$$""", RegexOption.MULTILINE)
             .findAll(rootTable).associate { it.groupValues[1] to it.groupValues[2] }
         for (item in contributors) {
             val source = item as Map<*, *>
@@ -491,11 +593,11 @@ val oneosFiles = tasks.register<OneOsFilesTask>("oneosFiles") {
     group = "build"
     description = "Packs the OneOS package sets and session scripts into the APK's assets, checked against app-android/packages."
     for ((dir, _) in packageSets.filterKeys { it in packedSets }.values) sources.from(fileTree(dir))
-    for (f in sessionScripts.values) sources.from(f)
+    for (f in runtimeSessionScripts.values) sources.from(f)
     sources.from(rootScript)
     sources.from(fileTree(File(repoRoot, "switcher/assets")))
     sets.set(packageSets.filterKeys { it in packedSets }.mapValues { (_, v) -> "${v.first.path}|${v.second.joinToString(",")}" })
-    scripts.set(sessionScripts.mapValues { it.value.path })
+    scripts.set(runtimeSessionScripts.mapValues { it.value.path })
     notShipped.set(switcherNotShipped)
     packSets.set(packSetsInApk)
     remoteIds.set(setRemoteIds)
@@ -694,6 +796,16 @@ android {
     }
     // Tester build: the full edition's assets from the copy with ONEOS_A17_ON_A16=1 (above), in place of src/full/assets.
     if (a17OnA16) sourceSets.getByName("full").assets.setSrcDirs(listOf(fullAssetsA17OnA16))
+
+    buildTypes {
+        create("hyperos") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".hyperos"
+            versionNameSuffix = "-hyperos"
+            matchingFallbacks += listOf("debug")
+        }
+    }
+    sourceSets.getByName("hyperos").res.srcDir(layout.buildDirectory.dir("generated/hyperos-branding/res"))
 
     signingConfigs {
         if (releaseKeys != null) {

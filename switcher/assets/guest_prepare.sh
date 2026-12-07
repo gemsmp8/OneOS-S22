@@ -8276,9 +8276,16 @@ if [ "$A17_ON_A16" = 1 ]; then
             echo "Ring buffer $RBN: One UI's tethering module does not use it; none needed"
         elif [ ! -d /sys/fs/bpf/netd_shared ] || [ ! -x "$STAGE/oneos_bpf_ringbuf" ]; then
             echo "!!! Ring buffer $RBN: no /sys/fs/bpf/netd_shared or no oneos_bpf_ringbuf; the guest's system_server will abort"
-        elif "$STAGE/oneos_bpf_ringbuf" create "$RB" && [ -e "$RB" ]; then
-            echo "$RB" >> "$STAGE/bpf_ringbuf.created"
-            echo "Ring buffer $RBN: an empty one pinned at $RB for the session (One UI's module uses it on Android 17)"
+        elif RB_RESULT=$("$STAGE/oneos_bpf_ringbuf" create "$RB") && [ -e "$RB" ]; then
+            case "$RB_RESULT" in
+                created*)
+                    echo "$RB" >> "$STAGE/bpf_ringbuf.created"
+                    echo "Ring buffer $RBN: an empty one pinned at $RB for the session (One UI's module uses it on Android 17)" ;;
+                exists*)
+                    echo "Ring buffer $RBN: appeared during setup; left alone" ;;
+                *)
+                    echo "!!! Ring buffer $RBN: unexpected helper response; refusing to claim host map $RB" ;;
+            esac
         else
             # 0.5.38: the S22 Ultra (Exynos) 91c4fef5 refused to make one ("BPF_MAP_CREATE: Operation not
             # permitted") and system_server aborted 50 s in. A ring buffer One UI's own loader pinned (no program
@@ -8289,11 +8296,17 @@ if [ "$A17_ON_A16" = 1 ]; then
                      /sys/fs/bpf/netd_shared/map_*ringbuf /sys/fs/bpf/net_shared/map_*ringbuf /sys/fs/bpf/map_*ringbuf; do
                 [ -e "$x" ] && [ "$x" != "$RB" ] || continue
                 $BB grep -qxF "$x" "$STAGE/bpf_ringbuf.created" 2>/dev/null && continue
-                if "$STAGE/oneos_bpf_ringbuf" alias "$x" "$RB" && [ -e "$RB" ]; then RBA=$x; break; fi
+                ALIAS_RESULT=$("$STAGE/oneos_bpf_ringbuf" alias "$x" "$RB") || continue
+                case "$ALIAS_RESULT" in
+                    pinned*) RBA=$x; break ;;
+                    exists*) echo "Ring buffer $RBN: appeared during alias setup; left alone"; break ;;
+                esac
             done
             if [ -n "$RBA" ]; then
                 echo "$RB" >> "$STAGE/bpf_ringbuf.created"
                 echo "Ring buffer $RBN: no new map allowed on this phone; One UI's $RBA pinned at $RB for the session"
+            elif [ -e "$RB" ]; then
+                echo "Ring buffer $RBN: appeared during setup; left alone"
             else
                 echo "!!! Ring buffer $RBN: could not pin $RB; the guest's system_server will abort"
             fi
@@ -8318,14 +8331,30 @@ if [ "$A17_ON_A16" = 1 ]; then
         echo "netd socket-ops program: One UI's tethering module does not ask for one"
     elif [ ! -d /sys/fs/bpf/netd_shared ] || [ ! -x "$STAGE/oneos_bpf_ringbuf" ]; then
         echo "!!! netd socket-ops program: no /sys/fs/bpf/netd_shared or no oneos_bpf_ringbuf; the guest's netd will abort"
-    elif "$STAGE/oneos_bpf_ringbuf" sockops-create "$SOP" && [ -e "$SOP" ]; then
-        echo "$SOP" > "$STAGE/bpf_sockops.created"
-        echo "netd socket-ops program: none pinned on this boot; one that does nothing pinned at $SOP for the session"
-    elif [ -x /system/bin/runcon ] && /system/bin/runcon u:r:bpfloader:s0 "$STAGE/oneos_bpf_ringbuf" sockops-create "$SOP" && [ -e "$SOP" ]; then
+    elif SOP_RESULT=$("$STAGE/oneos_bpf_ringbuf" sockops-create "$SOP") && [ -e "$SOP" ]; then
+        case "$SOP_RESULT" in
+            created*)
+                echo "$SOP" > "$STAGE/bpf_sockops.created"
+                echo "netd socket-ops program: none pinned on this boot; one that does nothing pinned at $SOP for the session" ;;
+            exists*)
+                echo "netd socket-ops program: appeared during setup; left alone" ;;
+            *)
+                echo "ERROR: unexpected socket-ops helper response; refusing to claim host program $SOP"
+                exit 3 ;;
+        esac
+    elif SOP_RESULT=$(/system/bin/runcon u:r:bpfloader:s0 "$STAGE/oneos_bpf_ringbuf" sockops-create "$SOP") && [ -e "$SOP" ]; then
         # 0.5.47 (testing): the S22 Ultra Exynos 6daa8c2c refused BPF_PROG_LOAD to root (EPERM); tried again
         # as One UI's BPF loader (its SELinux domain) when root may switch to it.
-        echo "$SOP" > "$STAGE/bpf_sockops.created"
-        echo "netd socket-ops program: pinned at $SOP as One UI's BPF loader (root alone was refused)"
+        case "$SOP_RESULT" in
+            created*)
+                echo "$SOP" > "$STAGE/bpf_sockops.created"
+                echo "netd socket-ops program: pinned at $SOP as One UI's BPF loader (root alone was refused)" ;;
+            exists*)
+                echo "netd socket-ops program: appeared during setup; left alone" ;;
+            *)
+                echo "ERROR: unexpected socket-ops helper response; refusing to claim host program $SOP"
+                exit 3 ;;
+        esac
     else
         # 0.5.47: without it the guest's netd aborts every 5 s, the guest never finishes booting and Samsung's
         # bootchecker restarts the phone again and again (S22 Ultra Exynos 6daa8c2c: 'Infinite reset',
@@ -8347,9 +8376,16 @@ if [ "$A17_ON_A16" = 1 ]; then
         echo "L4S map: One UI pinned its own; left alone"
     elif [ ! -d /sys/fs/bpf/netd_shared ] || [ ! -x "$STAGE/oneos_bpf_ringbuf" ]; then
         echo "!!! L4S map: no /sys/fs/bpf/netd_shared or no oneos_bpf_ringbuf; the guest's NetworkStatsService may die on 'Cannot open l4s_accecn_ map'"
-    elif "$STAGE/oneos_bpf_ringbuf" array-create "$L4S" 4 1 1 && [ -e "$L4S" ]; then
-        echo "$L4S" > "$STAGE/bpf_l4s.created"
-        echo "L4S map: an empty one (L4S off) pinned at $L4S for the session"
+    elif L4S_RESULT=$("$STAGE/oneos_bpf_ringbuf" array-create "$L4S" 4 1 1) && [ -e "$L4S" ]; then
+        case "$L4S_RESULT" in
+            created*)
+                echo "$L4S" > "$STAGE/bpf_l4s.created"
+                echo "L4S map: an empty one (L4S off) pinned at $L4S for the session" ;;
+            exists*)
+                echo "L4S map: appeared during setup; left alone" ;;
+            *)
+                echo "!!! L4S map: unexpected helper response; refusing to claim host map $L4S" ;;
+        esac
     else
         echo "!!! L4S map: could not pin $L4S; the guest's NetworkStatsService may die on 'Cannot open l4s_accecn_ map'"
     fi

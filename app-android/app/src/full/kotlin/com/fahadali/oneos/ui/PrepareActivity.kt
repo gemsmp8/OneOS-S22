@@ -8,6 +8,7 @@ import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
+import com.fahadali.oneos.BuildConfig
 import com.fahadali.oneos.R
 import com.fahadali.oneos.core.model.GatePhase
 import com.fahadali.oneos.core.model.GateReport
@@ -322,7 +323,7 @@ class PrepareFragment : CardsFragment() {
             st.marker?.let { add("Marker: ${it.imageId}, set ${it.setId}, app ${it.versionCode}") }
         }
         if (st.oldStages.isNotEmpty()) add("Moved aside before: ${st.oldStages.joinToString { it.substringAfterLast('/') }}")
-    }.joinToString("\n").ifEmpty { "Nothing yet in ${RootScript.STAGE}" }
+    }.joinToString("\n").ifEmpty { "Nothing yet in ${if (BuildConfig.HYPEROS_S22) RootScript.Layout.HYPEROS.stage else RootScript.STAGE}" }
 
     private fun modeTitle(m: BeginMode): String = getString(
         when (m) {

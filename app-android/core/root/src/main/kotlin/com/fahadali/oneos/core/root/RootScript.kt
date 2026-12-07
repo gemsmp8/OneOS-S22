@@ -55,6 +55,7 @@ object RootScript {
     ) {
         companion object {
             val PHONE = Layout(STAGE, LEGACY_STAGE, "/system/bin/sh", "/proc", "0", "0:0")
+            val HYPEROS = Layout("/data/local/tmp/oneos-hyperos", "/data/local/tmp/oneos-hyperos-legacy", "/system/bin/sh", "/proc", "0", "0:0")
         }
     }
 
