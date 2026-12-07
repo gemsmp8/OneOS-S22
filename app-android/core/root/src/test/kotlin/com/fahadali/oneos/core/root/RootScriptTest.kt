@@ -15,7 +15,14 @@ class RootScriptTest {
         )
         assertTrue(command.contains("S=/data/local/tmp/oneos-hyperos"))
         assertTrue(command.contains("L=/data/local/tmp/oneos-hyperos-legacy"))
-        assertTrue(command.contains("oneos-hyperos/bin/oneos_root.sh"))
+        assertTrue(command.contains("F=$S/bin/oneos_root.sh"))
+    }
+
+    @Test
+    fun oldStageNamesRecognizeBothInstallationsWithoutChangingTheStandardLayout() {
+        assertTrue(RootScript.OLD_STAGE_NAME.matches("oneos.old-1792000000"))
+        assertTrue(RootScript.OLD_STAGE_NAME.matches("oneos-hyperos.old-1792000000"))
+        assertTrue(RootScript.OLD_STAGE_NAME.matches("oneos-hyperos-legacy.trash-1792000000"))
     }
 
     @Test

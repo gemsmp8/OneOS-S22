@@ -336,11 +336,21 @@ fun isolatedHyperOsFile(source: File, target: File): File {
     var isolated = original
         .replace("/data/local/tmp/lineage_stage", "/data/local/tmp/oneos-hyperos-legacy")
         .replace("/data/local/tmp/oneos", "/data/local/tmp/oneos-hyperos")
+        .replace("adb_watchdog", "oneos-hyperos_adb_watchdog")
+        .replace("ims_watchdog", "oneos-hyperos_ims_watchdog")
+        .replace("ui_activator", "oneos-hyperos_ui_activator")
+        .replace("restore_app.log", "oneos-hyperos_restore_app.log")
         .let { text ->
             Regex("""com\.fahadali\.oneos(?![A-Za-z0-9._])""")
                 .replace(text, "com.fahadali.oneos.hyperos")
                 .replace("com.fahadali.oneos.hyperos/.ui.", "com.fahadali.oneos.hyperos/com.fahadali.oneos.ui.")
         }
+    if (source.name == "oneos_root.sh") {
+        isolated = isolated
+            .replace("lineage_stage", "oneos-hyperos-legacy")
+            .replace("oneos.old-", "oneos-hyperos.old-")
+            .replace("oneos.trash-", "oneos-hyperos.trash-")
+    }
     if (source.name == "oneos_switch.sh") {
         val anchor = listOf(
             "app_refuse() {",
@@ -394,6 +404,16 @@ tasks.register("testHyperOsStandaloneRuntimeIsolation") {
         val root = rootScript.readText()
         check("/data/local/tmp/oneos-hyperos" in root) { "HyperOS root script does not use its dedicated stage" }
         check("/data/local/tmp/oneos/" !in root) { "HyperOS root script still references the original OneOS stage" }
+        check("oneos-hyperos.old-" in root && "oneos.old-" !in root) {
+            "HyperOS cleanup must enumerate only its own set-aside stages"
+        }
+        check("oneos-hyperos-legacy.old-" in root && "lineage_stage.old-" !in root) {
+            "HyperOS cleanup must not adopt or purge the original legacy stage"
+        }
+        check("oneos-hyperos_logs" in root && "oneos-hyperos_adb_watchdog.sh" in root &&
+            "oneos-hyperos_ims_watchdog.sh" in root && "oneos-hyperos_restore_app.log" in root) {
+            "HyperOS cleanup and watchdog paths must be isolated"
+        }
         for ((name, file) in runtimeSessionScripts.filterKeys { it.endsWith(".sh") }) {
             val text = file.readText()
             check("/data/local/tmp/oneos/" !in text) {

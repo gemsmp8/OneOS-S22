@@ -30,10 +30,15 @@ import java.io.File
 class StageScriptTest {
     private val shells = TestShell.available()
 
-    private fun eachShell(script: ByteArray = Shipped.rootScript.readBytes(), block: (FakeRoot) -> Unit) {
+    private fun eachShell(
+        script: ByteArray = Shipped.rootScript.readBytes(),
+        stageName: String = "oneos",
+        legacyName: String = "lineage_stage",
+        block: (FakeRoot) -> Unit,
+    ) {
         assumeTrue("no dash or busybox on this machine", shells.isNotEmpty())
         for (s in shells) {
-            FakeRoot(s, script).use { fr ->
+            FakeRoot(s, script, stageName, legacyName).use { fr ->
                 try {
                     block(fr)
                 } catch (e: AssertionError) {
@@ -278,6 +283,79 @@ class StageScriptTest {
     private fun ok(r: FakeRoot.Run) {
         assertEquals("expected success:\n$r", 0, r.exit)
     }
+
+    private fun hyperOsRootScript(): ByteArray {
+        var text = Shipped.rootScript.readText()
+            .replace("/data/local/tmp/lineage_stage", "/data/local/tmp/oneos-hyperos-legacy")
+            .replace("/data/local/tmp/oneos", "/data/local/tmp/oneos-hyperos")
+            .replace("lineage_stage", "oneos-hyperos-legacy")
+            .replace("oneos.old-", "oneos-hyperos.old-")
+            .replace("oneos.trash-", "oneos-hyperos.trash-")
+            .replace("adb_watchdog", "oneos-hyperos_adb_watchdog")
+            .replace("ims_watchdog", "oneos-hyperos_ims_watchdog")
+            .replace("ui_activator", "oneos-hyperos_ui_activator")
+            .replace("restore_app.log", "oneos-hyperos_restore_app.log")
+        check("ONEOS_A17_ON_A16=0" in text)
+        check("ONEOS_HYPEROS_S22=0" in text)
+        text = text.replace("ONEOS_A17_ON_A16=0", "ONEOS_A17_ON_A16=1")
+            .replace("ONEOS_HYPEROS_S22=0", "ONEOS_HYPEROS_S22=1")
+        return text.toByteArray()
+    }
+
+    @Test
+    fun hyperOsCannotAdoptDeleteOrResetTheColorOsInstallation() =
+        eachShell(hyperOsRootScript(), "oneos-hyperos", "oneos-hyperos-legacy") { fr ->
+            fr.props["ro.product.model"] = "SM-S901B"
+            fr.props["ro.product.device"] = "r0s"
+            fr.props["ro.soc.model"] = "s5e9925"
+            fr.props["ro.build.version.sdk"] = "36"
+            fr.writeProps()
+
+            val color = oldStage(fr, "oneos", Images.ID_FIND_N6)
+            val colorCopy = oldStage(fr, "oneos.old-1792000000", Images.ID_FIND_N6)
+            val colorLogs = File(fr.root, "data/local/tmp/oneos_logs").apply { mkdirs() }
+            File(colorLogs, "boot.log").writeText("ColorOS log sentinel")
+            for (name in listOf("adb_watchdog.sh", "adb_watchdog.log", "ims_watchdog.sh", "ims_watchdog.log", "ui_activator.log", "restore_app.log")) {
+                File(fr.root, "data/local/tmp/$name").writeText("ColorOS helper sentinel: $name")
+            }
+            val colorListing = fr.listing(color)
+            val copyListing = fr.listing(colorCopy)
+            val logsListing = fr.listing(colorLogs)
+            val helperSnapshots = listOf("adb_watchdog.sh", "adb_watchdog.log", "ims_watchdog.sh", "ims_watchdog.log", "ui_activator.log", "restore_app.log")
+                .associateWith { File(fr.root, "data/local/tmp/$it").readText() }
+            fun assertColorOsUntouched() {
+                assertEquals(colorListing, fr.listing(color))
+                assertEquals(copyListing, fr.listing(colorCopy))
+                assertEquals(logsListing, fr.listing(colorLogs))
+                for ((name, value) in helperSnapshots) {
+                    assertEquals(value, File(fr.root, "data/local/tmp/$name").readText())
+                }
+            }
+
+            val profile = Profiles.withHyperOsS22(listOf(Profiles.S_9925), on = true).single()
+            val hyper = Stager(fr, profile, Images.ID_HYPEROS_HONGKONG)
+            val adoption = hyper.begin("keep")
+            assertEquals("HyperOS keep must refuse an unprepared HyperOS stage", RootScript.EXIT_REFUSED, adoption.exit)
+            assertFalse(File(fr.stage, StageMarker.FILE_NAME).exists())
+            assertColorOsUntouched()
+
+            hyper.prepare("new")
+            assertTrue(File(fr.stage, StageMarker.FILE_NAME).isFile)
+            val reset = fr.run(RootScript.Verb.RESET_DATA)
+            ok(reset)
+            assertFalse(File(fr.stage, "data/system/packages.xml").exists())
+            assertColorOsUntouched()
+
+            hyper.prepare("new")
+            val removeSystem = fr.run(RootScript.Verb.REMOVE_SYSTEM)
+            ok(removeSystem)
+            assertColorOsUntouched()
+
+            val removeAll = fr.run(RootScript.Verb.REMOVE)
+            ok(removeAll)
+            assertFalse(fr.stage.exists())
+            assertColorOsUntouched()
+        }
 
     /** An old stage as begin aside leaves it: a ColorOS install with guest data and a marker. */
     private fun oldStage(fr: FakeRoot, name: String, image: String = "coloros17-findn6"): File {

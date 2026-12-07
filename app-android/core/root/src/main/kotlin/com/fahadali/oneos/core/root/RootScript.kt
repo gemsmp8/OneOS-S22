@@ -184,7 +184,7 @@ object RootScript {
      * also their names up to 0.3.6 (`lineage_stage.old-*`, `lineage_stage.trash-*`),
      * listed and deleted under them until the root script renames them.
      */
-    val OLD_STAGE_NAME = Regex("^(oneos|lineage_stage)\\.(old|trash)-[0-9]{1,12}(-[0-9]{1,10})?$")
+    val OLD_STAGE_NAME = Regex("^(oneos|lineage_stage|oneos-hyperos|oneos-hyperos-legacy)\\.(old|trash)-[0-9]{1,12}(-[0-9]{1,10})?$")
 
     /** `begin` modes: an empty stage, adopt the stage and its guest data, or move it aside first. */
     enum class BeginMode(val word: String) { NEW("new"), KEEP("keep"), ASIDE("aside") }

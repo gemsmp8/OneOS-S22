@@ -51,12 +51,14 @@ class FakeRoot(
     val shell: TestShell,
     /** The root script the launcher runs and pins: the shipped one, or a test's patched copy with its own pin. */
     val script: ByteArray = Shipped.rootScript.readBytes(),
+    stageName: String = "oneos",
+    legacyName: String = "lineage_stage",
 ) : AutoCloseable {
     val root: File = Files.createTempDirectory("oneos-fakeroot").toFile()
-    val stage = File(root, "data/local/tmp/oneos")
+    val stage = File(root, "data/local/tmp/$stageName")
 
     /** The stage's path up to 0.3.6, which the script renames to [stage]. */
-    val legacy = File(root, "data/local/tmp/lineage_stage")
+    val legacy = File(root, "data/local/tmp/$legacyName")
     private val stubs = File(root, "stubs")
     private val applets = File(root, "applets")
     private val propsFile = File(root, "props")
