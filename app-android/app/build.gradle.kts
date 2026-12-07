@@ -138,15 +138,44 @@ val setRemoteIds: Map<String, String> = File(packagesDir, "remote.txt").takeIf {
             ?: throw GradleException("packages/remote.txt: not a '<sha256> <source>[,<source>...]' line: $l")
         m.groupValues[1] to m.groupValues[2]
     } ?: emptyMap()
-val packedSets: Set<String> = if (hyperOsS22Requested && seriesId == null) {
-    setOf("hyper-hk-a16")
-} else if (seriesId == null) {
-    packageSets.keys
-} else {
-    val sets = seriesSets[seriesId] ?: throw GradleException("oneos.series: '$seriesId' is not in packages/series.txt (${seriesSets.keys})")
-    (sets - packageSets.keys).takeIf { it.isNotEmpty() }?.let { throw GradleException("packages/series.txt: $seriesId names unknown sets $it") }
-    sets
+fun selectPackedSets(
+    allSetIds: Set<String>,
+    configuredSeries: Map<String, Set<String>>,
+    selectedSeries: String?,
+    hyperOsS22: Boolean
+): Set<String> {
+    if (hyperOsS22 && selectedSeries == null) {
+        check("hyper-hk-a16" in allSetIds) { "HyperOS S22 package set is not configured" }
+        return setOf("hyper-hk-a16")
+    }
+    if (selectedSeries == null) return allSetIds
+    val sets = configuredSeries[selectedSeries]
+        ?: throw GradleException("oneos.series: '$selectedSeries' is not in packages/series.txt (${configuredSeries.keys})")
+    (sets - allSetIds).takeIf { it.isNotEmpty() }?.let {
+        throw GradleException("packages/series.txt: $selectedSeries names unknown sets $it")
+    }
+    return sets
 }
+
+val packedSets: Set<String> = selectPackedSets(packageSets.keys, seriesSets, seriesId, hyperOsS22Requested)
+tasks.register("testHyperOsS22PackageSelection") {
+    group = "verification"
+    description = "Regression checks for targeted, series and default package selection."
+    doLast {
+        val all = setOf("hyper-hk-a16", "oxygen16", "pixel-f8")
+        check(selectPackedSets(all, emptyMap(), null, hyperOsS22 = true) == setOf("hyper-hk-a16")) {
+            "HyperOS S22 must carry only hyper-hk-a16"
+        }
+        check(selectPackedSets(all, emptyMap(), null, hyperOsS22 = false) == all) {
+            "Default builds must retain all configured package sets"
+        }
+        val series = mapOf("sample" to setOf("hyper-hk-a16", "oxygen16"))
+        check(selectPackedSets(all, series, "sample", hyperOsS22 = false) == series.getValue("sample")) {
+            "Series builds must retain their configured package selection"
+        }
+    }
+}
+
 // Session scripts copied from switcher/assets at build time (plus the expected
 // installd table). oneos_tunnel.sh (the server tunnel) and 7zz are never shipped.
 val sessionScripts: Map<String, File> = linkedMapOf(
@@ -648,7 +677,9 @@ android {
             buildConfigField("boolean", "HYPEROS_S22", "$hyperOsS22Requested")
             val suffix = (seriesId?.let { "-$it" } ?: "") + (if (a17OnA16 && a17OnA16Suffix != null) "-$a17OnA16Suffix" else "")
             if (suffix.isNotEmpty()) versionNameSuffix = suffix
-            for ((id, _) in packageSets) {
+            // Pins must describe exactly the set manifests this APK carries.
+            // Normal builds still select every package set; targeted and series builds stay minimal.
+            for (id in packedSets.sorted()) {
                 val f = File(packagesDir, "$id.sha256")
                 val list = if (f.isFile) renderShaList(readShaList(f)) else ""
                 buildConfigField("String", "SET_${id.uppercase().replace('-', '_')}_SHA256", "\"${sha256(list.toByteArray())}\"")
