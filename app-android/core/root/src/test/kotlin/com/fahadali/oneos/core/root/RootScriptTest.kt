@@ -15,7 +15,7 @@ class RootScriptTest {
         )
         assertTrue(command.contains("S=/data/local/tmp/oneos-hyperos"))
         assertTrue(command.contains("L=/data/local/tmp/oneos-hyperos-legacy"))
-        assertTrue(command.contains("F=$S/bin/oneos_root.sh"))
+        assertTrue(command.contains("F=\\$S/bin/oneos_root.sh"))
     }
 
     @Test
