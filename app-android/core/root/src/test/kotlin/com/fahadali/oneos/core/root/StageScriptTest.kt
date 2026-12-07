@@ -346,11 +346,11 @@ class StageScriptTest {
             assertFalse(File(fr.stage, "data/system/packages.xml").exists())
             assertColorOsUntouched()
 
-            hyper.prepare("new")
             val removeSystem = fr.run(RootScript.Verb.REMOVE_SYSTEM)
             ok(removeSystem)
             assertColorOsUntouched()
 
+            hyper.prepare("new")
             val removeAll = fr.run(RootScript.Verb.REMOVE)
             ok(removeAll)
             assertFalse(fr.stage.exists())
