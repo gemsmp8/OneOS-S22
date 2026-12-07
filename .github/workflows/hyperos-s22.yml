@@ -81,7 +81,7 @@ jobs:
         run: ./gradlew --no-daemon :core:model:test
       - name: Verify package selection for the targeted HyperOS APK
         working-directory: app-android
-        run: ./gradlew --no-daemon :app:testHyperOsS22PackageSelection -Poneos.hyperosS22=true
+        run: ./gradlew --no-daemon :app:testHyperOsS22PackageSelection -Poneos.hyperosS22=true -Poneos.a17OnA16=true -Poneos.a17OnA16Suffix=hyperos4s22test1
       - name: Stage the SHA-verified upstream guest manager
         shell: bash
         run: |
