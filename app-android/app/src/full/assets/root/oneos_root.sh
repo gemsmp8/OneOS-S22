@@ -1014,7 +1014,8 @@ set_image() {
         pixel-f8u|pixel-f8) echo pixel11fold-yogi ;;
         pixel-sultra) echo pixel11pro-kodiak ;;
         hyper-f8u) echo hyperos-lhasa ;;
-        hyper-hk) echo hyperos-hongkong ;;\n        hyper-hk-a16) echo hyperos-hongkong ;;
+        hyper-hk) echo hyperos-hongkong ;;
+        hyper-hk-a16) echo hyperos-hongkong ;;
         nothing-f8u) echo nothingos5-metroid ;;
         nothing-a) echo nothingos5-asteroids ;;
         nothing-a-a16) echo nothingos5-asteroids ;;
