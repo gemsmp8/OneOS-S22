@@ -383,11 +383,11 @@ fun isolatedHyperOsStatusList(source: File, target: File): File {
     val generated = isolatedHyperOsFile(source, target)
     val text = generated.readText()
     val forbidden = listOf("/data/local/tmp/oneos/", "/data/local/tmp/lineage_stage")
-    check(forbidden.none(text::contains)) {
+    check(forbidden.none { text.contains(it) }) {
         "HyperOS status.list still names the standard OneOS or lineage-stage path"
     }
 
-    val blocks = Regex("""(?ms)^run (stage\\.[a-z_]+) .*?(?=^run |\\z)""")
+    val blocks = Regex("""(?ms)^run (stage\.[a-z_]+) .*?(?=^run |\z)""")
         .findAll(text).associate { it.groupValues[1] to it.value }
     val selectedStageProbes = listOf(
         "stage.dir", "stage.list", "stage.marker", "stage.sums", "stage.hashes", "stage.raw",
