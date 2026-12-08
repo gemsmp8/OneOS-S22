@@ -74,4 +74,3 @@ installSpegCacheToDalvikCache 70 (Ljava/lang/String;IILjava/lang/String;)Z
 compressFile 71 (Ljava/lang/String;Z)V
 getCompressedStats 72 (Ljava/lang/String;[J)Z
 scanApkStats 73 (Ljava/lang/String;I)V
-
