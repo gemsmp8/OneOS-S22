@@ -378,6 +378,42 @@ if (hyperOsStandaloneRequested) {
 }
 val baseRootScript: File = if (a17OnA16) File(fullAssetsA17OnA16, "root/oneos_root.sh") else rootScriptSource
 
+fun isolatedHyperOsStatusList(source: File, target: File): File {
+    check(source.name == "status.list") { "Expected root/status.list, got $source" }
+    val generated = isolatedHyperOsFile(source, target)
+    val text = generated.readText()
+    val forbidden = listOf("/data/local/tmp/oneos/", "/data/local/tmp/lineage_stage")
+    check(forbidden.none(text::contains)) {
+        "HyperOS status.list still names the standard OneOS or lineage-stage path"
+    }
+
+    val blocks = Regex("""(?ms)^run (stage\\.[a-z_]+) .*?(?=^run |\\z)""")
+        .findAll(text).associate { it.groupValues[1] to it.value }
+    val selectedStageProbes = listOf(
+        "stage.dir", "stage.list", "stage.marker", "stage.sums", "stage.hashes", "stage.raw",
+        "stage.env", "stage.table", "stage.mounts", "stage.loops", "stage.session", "stage.guest",
+    )
+    for (id in selectedStageProbes) {
+        val block = blocks[id] ?: throw GradleException("HyperOS status.list is missing $id")
+        check("S=/data/local/tmp/oneos-hyperos" in block &&
+            "/data/local/tmp/oneos-hyperos-legacy" in block) {
+            "HyperOS $id does not select only its stage and authorized legacy path"
+        }
+    }
+    val old = blocks["stage.old"] ?: throw GradleException("HyperOS status.list is missing stage.old")
+    check("/data/local/tmp/oneos-hyperos.old-*" in old &&
+        "/data/local/tmp/oneos-hyperos-legacy.old-*" in old &&
+        "/data/local/tmp/oneos.old-*" !in old && "/data/local/tmp/lineage_stage.old-*" !in old) {
+        "HyperOS stage.old must list only its stage and authorized legacy backups"
+    }
+    val oldImages = blocks["stage.old_images"] ?: throw GradleException("HyperOS status.list is missing stage.old_images")
+    check("/data/local/tmp/oneos-hyperos.old-*" in oldImages &&
+        "/data/local/tmp/oneos.old-*" !in oldImages) {
+        "HyperOS stage.old_images must inspect only its own stage backups"
+    }
+    return generated
+}
+
 fun isolatedHyperOsFile(source: File, target: File): File {
     val original = source.readText()
     var isolated = original
@@ -445,10 +481,14 @@ val fullAssetsForHyperOs: File? = if (hyperOsStandaloneRequested) {
     fullAssetsA17OnA16.copyRecursively(copy)
     File(copy, "root/oneos_root.sh").writeBytes(rootScript.readBytes())
     val sourceStatusList = File(copy, "root/status.list")
-    isolatedHyperOsFile(
+    check(sourceStatusList.readBytes().contentEquals(File(fullAssetsSource, "root/status.list").readBytes())) {
+        "HyperOS asset generation must leave the standard status.list unchanged"
+    }
+    val hyperOsStatusList = isolatedHyperOsStatusList(
         sourceStatusList,
         layout.buildDirectory.file("generated/hyperos-runtime/root/status.list").get().asFile,
-    ).copyTo(sourceStatusList, overwrite = true)
+    )
+    hyperOsStatusList.copyTo(sourceStatusList, overwrite = true)
     copy
 } else null
 
@@ -483,10 +523,17 @@ tasks.register("testHyperOsStandaloneRuntimeIsolation") {
             "oneos-hyperos-hyperos-legacy" !in root) {
             "HyperOS legacy recovery must use its dedicated legacy path exactly once"
         }
+        val standardStatusList = File(fullAssetsSource, "root/status.list").readText()
+        check("S=/data/local/tmp/oneos" in standardStatusList &&
+            "/data/local/tmp/lineage_stage" in standardStatusList &&
+            "/data/local/tmp/oneos-hyperos" !in standardStatusList) {
+            "Standard OneOS status.list must retain its original stage and legacy paths"
+        }
         val statusList = File(fullAssetsForHyperOs ?: error("HyperOS asset source is missing"), "root/status.list").readText()
-        check("/data/local/tmp/oneos-hyperos/.oneos_stage" in statusList &&
+        check("S=/data/local/tmp/oneos-hyperos" in statusList &&
+            "/data/local/tmp/oneos-hyperos-legacy" in statusList &&
             "/data/local/tmp/oneos/" !in statusList && "/data/local/tmp/lineage_stage" !in statusList) {
-            "HyperOS final validation must inspect only its isolated stage and legacy path"
+            "Packaged HyperOS status.list must inspect only its isolated stage and authorized legacy path"
         }
         check("oneos-hyperos_logs" in root && "oneos-hyperos_adb_watchdog.sh" in root &&
             "oneos-hyperos_ims_watchdog.sh" in root && "oneos-hyperos_restore_app.log" in root) {
