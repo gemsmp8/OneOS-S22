@@ -18,6 +18,12 @@ import com.fahadali.oneos.core.model.SystemFamily
 /** One entry at the top of the stage (`stage.list`): `f`, `d`, `l`. */
 data class StageEntry(val type: Char, val uid: Int, val mode: String, val size: Long, val name: String)
 
+/** Rebinds the read-only stage probe to the app's selected isolated runtime. */
+object StageStatusList {
+    fun forLayout(text: String, layout: RootScript.Layout): String =
+        text.replace(RootScript.STAGE, layout.stage).replace(RootScript.LEGACY_STAGE, layout.legacy)
+}
+
 /** Whose guest data `$STAGE/data` holds (package names in its packages.xml only). */
 enum class GuestData {
     NONE,
@@ -345,7 +351,11 @@ data class StageStatus(
          * [statuses]: entry id to its result; [text]: output file to its
          * contents (null when the entry wrote none).
          */
-        fun parse(statuses: Map<String, ProbeStatus>, text: (String) -> String?): StageStatus {
+        fun parse(
+            statuses: Map<String, ProbeStatus>,
+            layout: RootScript.Layout = RootScript.Layout.PHONE,
+            text: (String) -> String?,
+        ): StageStatus {
             val problems = mutableListOf<String>()
             for (id in OUTPUTS.keys) {
                 val st = statuses[id]
@@ -373,8 +383,9 @@ data class StageStatus(
             }
             val markerText = out("stage.marker")
             val hashes = linkedMapOf<String, String>()
+            val hashLine = Regex("""^([0-9a-f]{64}) [ *](?:${Regex.escape(layout.stage)}|${Regex.escape(layout.legacy)})/(\S+)$""")
             for (l in lines("stage.hashes")) {
-                val m = HASH_LINE.matchEntire(l) ?: continue
+                val m = hashLine.matchEntire(l) ?: continue
                 hashes[m.groupValues[2]] = m.groupValues[1]
             }
             var rawSize: Long? = null
@@ -469,6 +480,5 @@ data class StageStatus(
         const val ORIGINOS_WORD = "com.bbk.launcher2"
 
         /** `sha256sum` lines of the stage (status.list reads the old path while the stage is still there). */
-        private val HASH_LINE = Regex("""^([0-9a-f]{64}) [ *](?:${Regex.escape(RootScript.STAGE)}|${Regex.escape(RootScript.LEGACY_STAGE)})/(\S+)$""")
     }
 }

@@ -31,6 +31,72 @@ class ReadOnlyListsTest {
     }
 
     @Test
+    fun hyperosFinalValidationReadsItsMarkerWhenColorOsStageAlsoExists() {
+        val shells = TestShell.available()
+        org.junit.Assume.assumeTrue("a POSIX shell is needed for the read-only stage probe", shells.isNotEmpty())
+        val source = list("root/status.list")
+        assertEquals(source, StageStatusList.forLayout(source, RootScript.Layout.PHONE))
+        assertEquals(RootScript.Layout.PHONE, RootScript.Layout.forApplicationId("com.fahadali.oneos"))
+        assertEquals(RootScript.Layout.HYPEROS, RootScript.Layout.forApplicationId(RootScript.HYPEROS_APPLICATION_ID))
+        val profile = com.fahadali.oneos.core.model.Profiles.withHyperOsS22(
+            listOf(com.fahadali.oneos.core.model.Profiles.S_9925), on = true,
+        ).single()
+        val image = com.fahadali.oneos.core.model.Images.HYPEROS_HONGKONG
+        val set = com.fahadali.oneos.core.model.PackageSets.HYPER_HK_A16
+        val colorImage = com.fahadali.oneos.core.model.Images.FIND_X9U_IN_1105
+        val colorSet = com.fahadali.oneos.core.model.PackageSets.X9U_IN_1105_A16
+        val temp = java.nio.file.Files.createTempDirectory("oneos-dual-stage").toFile()
+        try {
+            val colorStage = File(temp, "data/local/tmp/oneos").apply { mkdirs() }
+            val hyperStage = File(temp, "data/local/tmp/oneos-hyperos").apply { mkdirs() }
+            val colorMarker = com.fahadali.oneos.core.model.StageMarker(205, profile.id, colorImage.id, colorSet.id, 1_796_733_275L).toJson()
+            val hyperMarker = com.fahadali.oneos.core.model.StageMarker(204, profile.id, image.id, set.id, 1_796_750_549L).toJson()
+            File(colorStage, ".oneos_stage").writeText(colorMarker)
+            File(hyperStage, ".oneos_stage").writeText(hyperMarker)
+
+            fun layout(stage: File, legacyName: String) = RootScript.Layout(
+                stage.absolutePath,
+                File(temp, "data/local/tmp/$legacyName").absolutePath,
+                shells.first().path,
+                "/proc",
+                "0",
+                "0:0",
+            )
+            fun markerFromProbe(selected: RootScript.Layout): String {
+                val commands = ProbeCommandList.parse(StageStatusList.forLayout(source, selected))
+                assertTrue(ProbeAudit.audit(commands).isEmpty())
+                val command = commands.single { it.id == "stage.marker" }.command
+                val process = ProcessBuilder(shells.first().path, "-c", command).redirectErrorStream(true).start()
+                val output = process.inputStream.bufferedReader().use { it.readText() }
+                assertTrue("stage marker read timed out", process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS))
+                assertEquals(output, 0, process.exitValue())
+                return output.trimEnd()
+            }
+
+            val colorLayout = layout(colorStage, "lineage_stage")
+            assertEquals(colorMarker, markerFromProbe(colorLayout))
+            val hyperLayout = layout(hyperStage, "oneos-hyperos-legacy")
+            val preparedMarker = markerFromProbe(hyperLayout)
+            assertEquals(hyperMarker, preparedMarker)
+            assertEquals(colorMarker, File(colorStage, ".oneos_stage").readText())
+
+            val fixture = StageFixtures.prepared(profile, image, set, versionCode = 204, guest = "packages com.miui.").toMutableMap()
+            fixture["stage.marker"] = preparedMarker
+            for (id in listOf("stage.hashes", "stage.table")) {
+                fixture[id] = fixture.getValue(id).replace(RootScript.STAGE, hyperLayout.stage)
+            }
+            val byPath = StageStatus.OUTPUTS.entries.associate { it.value to fixture[it.key] }
+            val statuses = StageStatus.OUTPUTS.keys.associateWith { com.fahadali.oneos.core.model.ProbeStatus.OK }
+            val finalStatus = StageStatus.parse(statuses, hyperLayout) { byPath[it] }
+            assertTrue(finalStatus.complete)
+            assertEquals(emptyList<String>(), finalStatus.verify(profile, image, set))
+            assertEquals(colorMarker, File(colorStage, ".oneos_stage").readText())
+        } finally {
+            temp.deleteRecursively()
+        }
+    }
+
+    @Test
     fun installdListIsTheProbesInstalldEntries() {
         val cmds = audited("root/installd.list")
         val probe = ProbeCommandList.parse(list("probe/commands.list")).filter { it.group == "installd interface" }

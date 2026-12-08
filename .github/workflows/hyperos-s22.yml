@@ -91,6 +91,26 @@ jobs:
       - name: Verify standalone HyperOS identity and runtime isolation
         working-directory: app-android
         run: ./gradlew --no-daemon :app:testHyperOsS22PackageSelection :app:testHyperOsStandaloneRuntimeIsolation -Poneos.hyperosS22=true -Poneos.a17OnA16=true -Poneos.a17OnA16Suffix=hyperos4s22test1
+      - name: Provision persistent HyperOS APK signing key
+        env:
+          ONEOS_HYPEROS_KEYSTORE_BASE64: ${{ secrets.ONEOS_HYPEROS_KEYSTORE_BASE64 }}
+          ONEOS_HYPEROS_STORE_PASSWORD: ${{ secrets.ONEOS_HYPEROS_STORE_PASSWORD }}
+          ONEOS_HYPEROS_KEY_ALIAS: ${{ secrets.ONEOS_HYPEROS_KEY_ALIAS }}
+          ONEOS_HYPEROS_KEY_PASSWORD: ${{ secrets.ONEOS_HYPEROS_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set +x
+          for name in ONEOS_HYPEROS_KEYSTORE_BASE64 ONEOS_HYPEROS_STORE_PASSWORD ONEOS_HYPEROS_KEY_ALIAS ONEOS_HYPEROS_KEY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing persistent signing secret $name. Configure the same keystore used for the installed HyperOS APK before building an update."
+              exit 1
+            fi
+          done
+          key="$RUNNER_TEMP/oneos-hyperos-release.jks"
+          printf '%s' "$ONEOS_HYPEROS_KEYSTORE_BASE64" | base64 --decode > "$key"
+          test -s "$key"
+          chmod 600 "$key"
+          echo "ONEOS_HYPEROS_KEYSTORE_FILE=$key" >> "$GITHUB_ENV"
       - name: Stage the SHA-verified upstream guest manager
         shell: bash
         run: |
@@ -116,6 +136,9 @@ jobs:
         env:
           GH_PACKAGES_USER: ${{ vars.GH_PACKAGES_USER }}
           GH_PACKAGES_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
+          ONEOS_HYPEROS_STORE_PASSWORD: ${{ secrets.ONEOS_HYPEROS_STORE_PASSWORD }}
+          ONEOS_HYPEROS_KEY_ALIAS: ${{ secrets.ONEOS_HYPEROS_KEY_ALIAS }}
+          ONEOS_HYPEROS_KEY_PASSWORD: ${{ secrets.ONEOS_HYPEROS_KEY_PASSWORD }}
         working-directory: app-android
         run: ./gradlew --no-daemon :app:assembleFullHyperos -Poneos.a17OnA16=true -Poneos.a17OnA16Suffix=hyperos4s22test1 -Poneos.hyperosS22=true -Poneos.packSets=true
       - name: Verify standalone APK identity
@@ -127,6 +150,8 @@ jobs:
           unzip -p "$apk" assets/root/oneos_root.sh | grep -Fxq 'APP_PACKAGE=com.fahadali.oneos.hyperos'
           unzip -p "$apk" assets/root/oneos_root.sh | grep -Fxq 'SPLASH_COMPONENT=com.fahadali.oneos.hyperos/com.fahadali.oneos.ui.GapSplashActivity'
           echo "Verified applicationId and label: $actual / OneOS HyperOS"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk" | tee signing-certificate.txt
+          grep -q '^Signer #1 certificate SHA-256 digest: ' signing-certificate.txt
           stat -c "APK bytes: %s" "$apk"
           gz_bytes=5626496228
           raw_bytes=10482176000
@@ -151,3 +176,4 @@ jobs:
             app-android/packages/hyper-hk-a16.guards.txt
             app-android/packages/hyper-hk-a16.manifest.properties
             storage-estimate.txt
+            signing-certificate.txt

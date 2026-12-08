@@ -22,6 +22,7 @@ import com.fahadali.oneos.core.model.SuProbeResult
 import com.fahadali.oneos.core.model.SuState
 import com.fahadali.oneos.core.model.SwitchGates
 import com.fahadali.oneos.core.root.RootProbe
+import com.fahadali.oneos.core.root.RootScript
 import com.fahadali.oneos.core.root.StageStatus
 import com.fahadali.oneos.core.root.SuProbe
 import com.fahadali.oneos.core.safety.HostInstalldTable
@@ -143,7 +144,10 @@ object StageCheck : BackgroundJob<StageCheck.State>(State(), "oneos-check") {
         try {
             val out = status.run(app, status.fileSink(dir))
             if (out.stopped) throw IllegalStateException("the stage check stopped: ${out.end.error ?: if (out.end.killed) "no answer in time" else "stopped"}")
-            return StageStatus.parse(out.statuses) { path -> File(dir, path).takeIf { it.isFile }?.readText() }
+            return StageStatus.parse(
+                out.statuses,
+                RootScript.Layout.forApplicationId(BuildConfig.APPLICATION_ID),
+            ) { path -> File(dir, path).takeIf { it.isFile }?.readText() }
         } finally {
             dir.deleteRecursively()
         }

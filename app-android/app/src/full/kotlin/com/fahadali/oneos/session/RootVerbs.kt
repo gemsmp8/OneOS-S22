@@ -40,7 +40,7 @@ object RootVerbs {
         onStep: (String) -> Unit = {},
     ): Reply {
         val script = AppAssets.rootScript(ctx)
-        val layout = if (BuildConfig.HYPEROS_S22) RootScript.Layout.HYPEROS else RootScript.Layout.PHONE
+        val layout = RootScript.Layout.forApplicationId(BuildConfig.APPLICATION_ID)
         val command = RootScript.launcher(verb, args, BuildConfig.ROOT_SCRIPT_SHA256, BuildConfig.ROOT_SCRIPT_BYTES, layout)
         val input = when (verb.stdin) {
             RootScript.Stdin.SCRIPT -> RootShell.Feed { it.write(script) }

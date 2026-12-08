@@ -37,6 +37,7 @@ import com.fahadali.oneos.core.model.PackageSets
 object RootScript {
     const val ASSET = "root/oneos_root.sh"
     const val STAGE = "/data/local/tmp/oneos"
+    const val HYPEROS_APPLICATION_ID = "com.fahadali.oneos.hyperos"
 
     /** The stage's path up to 0.3.6: renamed to [STAGE] by the root script (migrate_legacy). */
     const val LEGACY_STAGE = "/data/local/tmp/lineage_stage"
@@ -56,6 +57,9 @@ object RootScript {
         companion object {
             val PHONE = Layout(STAGE, LEGACY_STAGE, "/system/bin/sh", "/proc", "0", "0:0")
             val HYPEROS = Layout("/data/local/tmp/oneos-hyperos", "/data/local/tmp/oneos-hyperos-legacy", "/system/bin/sh", "/proc", "0", "0:0")
+
+            fun forApplicationId(applicationId: String): Layout =
+                if (applicationId == RootScript.HYPEROS_APPLICATION_ID) HYPEROS else PHONE
         }
     }
 

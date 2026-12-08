@@ -381,8 +381,8 @@ val baseRootScript: File = if (a17OnA16) File(fullAssetsA17OnA16, "root/oneos_ro
 fun isolatedHyperOsFile(source: File, target: File): File {
     val original = source.readText()
     var isolated = original
-        .replace("/data/local/tmp/lineage_stage", "/data/local/tmp/oneos-hyperos-legacy")
         .replace("/data/local/tmp/oneos", "/data/local/tmp/oneos-hyperos")
+        .replace("/data/local/tmp/lineage_stage", "/data/local/tmp/oneos-hyperos-legacy")
         .replace("oneos_logs", "oneos-hyperos_logs")
         .replace("adb_watchdog", "oneos-hyperos_adb_watchdog")
         .replace("ims_watchdog", "oneos-hyperos_ims_watchdog")
@@ -444,6 +444,11 @@ val fullAssetsForHyperOs: File? = if (hyperOsStandaloneRequested) {
     copy.deleteRecursively()
     fullAssetsA17OnA16.copyRecursively(copy)
     File(copy, "root/oneos_root.sh").writeBytes(rootScript.readBytes())
+    val sourceStatusList = File(copy, "root/status.list")
+    isolatedHyperOsFile(
+        sourceStatusList,
+        layout.buildDirectory.file("generated/hyperos-runtime/root/status.list").get().asFile,
+    ).copyTo(sourceStatusList, overwrite = true)
     copy
 } else null
 
@@ -473,6 +478,15 @@ tasks.register("testHyperOsStandaloneRuntimeIsolation") {
         }
         check("oneos-hyperos-legacy.old-" in root && "lineage_stage.old-" !in root) {
             "HyperOS cleanup must not adopt or purge the original legacy stage"
+        }
+        check("LEGACY=\"\$T/data/local/tmp/oneos-hyperos-legacy\"" in root &&
+            "oneos-hyperos-hyperos-legacy" !in root) {
+            "HyperOS legacy recovery must use its dedicated legacy path exactly once"
+        }
+        val statusList = File(fullAssetsForHyperOs ?: error("HyperOS asset source is missing"), "root/status.list").readText()
+        check("/data/local/tmp/oneos-hyperos/.oneos_stage" in statusList &&
+            "/data/local/tmp/oneos/" !in statusList && "/data/local/tmp/lineage_stage" !in statusList) {
+            "HyperOS final validation must inspect only its isolated stage and legacy path"
         }
         check("oneos-hyperos_logs" in root && "oneos-hyperos_adb_watchdog.sh" in root &&
             "oneos-hyperos_ims_watchdog.sh" in root && "oneos-hyperos_restore_app.log" in root) {
@@ -696,6 +710,24 @@ val releaseKeys: Properties? =
         Properties().apply { f.inputStream().use(::load) }
     }
 
+val hyperOsSigningValues = listOf(
+    "ONEOS_HYPEROS_KEYSTORE_FILE",
+    "ONEOS_HYPEROS_STORE_PASSWORD",
+    "ONEOS_HYPEROS_KEY_ALIAS",
+    "ONEOS_HYPEROS_KEY_PASSWORD",
+).associateWith { System.getenv(it)?.takeIf { value -> value.isNotBlank() } }
+val hyperOsSigningKeys: Properties? = when {
+    hyperOsSigningValues.values.all { it == null } -> null
+    hyperOsSigningValues.values.any { it == null } ->
+        throw GradleException("Persistent HyperOS signing requires all ONEOS_HYPEROS_* signing environment variables")
+    else -> Properties().apply {
+        setProperty("storeFile", hyperOsSigningValues.getValue("ONEOS_HYPEROS_KEYSTORE_FILE")!!)
+        setProperty("storePassword", hyperOsSigningValues.getValue("ONEOS_HYPEROS_STORE_PASSWORD")!!)
+        setProperty("keyAlias", hyperOsSigningValues.getValue("ONEOS_HYPEROS_KEY_ALIAS")!!)
+        setProperty("keyPassword", hyperOsSigningValues.getValue("ONEOS_HYPEROS_KEY_PASSWORD")!!)
+    }
+}
+
 android {
     sourceSets.getByName("main").kotlin.srcDir(rootProject.file("shared-guest-ui"))
     namespace = "com.fahadali.oneos"
@@ -893,6 +925,14 @@ android {
     sourceSets.getByName("hyperos").res.srcDir(hyperOsBranding)
 
     signingConfigs {
+        if (hyperOsSigningKeys != null) {
+            create("hyperosCi") {
+                storeFile = file(hyperOsSigningKeys.getProperty("storeFile"))
+                storePassword = hyperOsSigningKeys.getProperty("storePassword")
+                keyAlias = hyperOsSigningKeys.getProperty("keyAlias")
+                keyPassword = hyperOsSigningKeys.getProperty("keyPassword")
+            }
+        }
         if (releaseKeys != null) {
             create("release") {
                 storeFile = file(releaseKeys.getProperty("storeFile"))
@@ -901,6 +941,10 @@ android {
                 keyPassword = releaseKeys.getProperty("keyPassword")
             }
         }
+    }
+
+    if (hyperOsSigningKeys != null) {
+        buildTypes.getByName("hyperos").signingConfig = signingConfigs.getByName("hyperosCi")
     }
 
     buildTypes {
@@ -932,6 +976,14 @@ kotlin {
 }
 
 // A release without the key would be an unsigned APK: refuse instead (both editions).
+tasks.matching { it.name == "packageFullHyperos" }.configureEach {
+    doFirst {
+        check(hyperOsSigningKeys != null) {
+            "No persistent HyperOS signing key: configure ONEOS_HYPEROS_KEYSTORE_BASE64, ONEOS_HYPEROS_STORE_PASSWORD, ONEOS_HYPEROS_KEY_ALIAS and ONEOS_HYPEROS_KEY_PASSWORD in GitHub Actions secrets."
+        }
+    }
+}
+
 tasks.matching { it.name == "packageFullRelease" || it.name == "packageProbeRelease" }.configureEach {
     val hasKey = releaseKeys != null
     doFirst {
