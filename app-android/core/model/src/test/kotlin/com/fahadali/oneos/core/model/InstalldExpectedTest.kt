@@ -75,7 +75,7 @@ class InstalldExpectedTest {
         assertEquals(73, methods.size)
         assertEquals(methods80, methods)
         assertEquals(InstalldExpected.SHA256_A16_ONEUI80, Hashes.sha256(InstalldExpected.nonCommentLines(actual)))
-        assertEquals(InstalldExpected.methodLines(methods80), InstalldExpected.methodLines(methods))
+        assertEquals(InstalldExpected.nonCommentLines(oneUi80), InstalldExpected.nonCommentLines(actual))
 
         val actualByCode = methods.associateBy { it.code }
         val a85ByCode = methods85.associateBy { it.code }
