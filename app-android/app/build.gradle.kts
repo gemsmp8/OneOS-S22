@@ -51,6 +51,41 @@ gradle.taskGraph.whenReady {
 // 0.5.57: -Poneos.aospOnA16=true (the Evolution X testing APK, aospOnA16 below) asked for; read here for packageSets.
 val aospOnA16Requested: Boolean = (findProperty("oneos.aospOnA16") as String?)?.trim() == "true"
 val hyperOsS22Requested: Boolean = (findProperty("oneos.hyperosS22") as String?)?.trim() == "true"
+
+/** Derive targeted package bytes from generated SHA pins, sizes and builder manifest. */
+fun verifiedHyperOsA16PackageBytes(): Long {
+    if (!hyperOsS22Requested) return 0L
+    val id = "hyper-hk-a16"
+    val pinFile = File(packagesDir, "$id.sha256")
+    val sizesFile = File(packagesDir, "$id.sizes")
+    val manifestFile = File(packagesDir, "$id.manifest.properties")
+    listOf(pinFile, sizesFile, manifestFile).forEach { if (!it.isFile) throw GradleException("$id: missing generated manifest file ${it.name}") }
+    val pins = linkedMapOf<String, String>()
+    pinFile.readLines().filter { it.isNotBlank() && !it.trimStart().startsWith("#") }.forEach { line ->
+        val m = Regex("^([0-9a-f]{64})  ([A-Za-z0-9_][A-Za-z0-9._+-]*)$").matchEntire(line)
+            ?: throw GradleException("$id.sha256: invalid pin line: $line")
+        if (pins.put(m.groupValues[2], m.groupValues[1]) != null) throw GradleException("$id.sha256: duplicate file ${m.groupValues[2]}")
+    }
+    val sizes = linkedMapOf<String, Long>()
+    sizesFile.readLines().filter { it.isNotBlank() && !it.trimStart().startsWith("#") }.forEach { line ->
+        val m = Regex("^([0-9a-f]{64}) ([0-9]+)$").matchEntire(line)
+            ?: throw GradleException("$id.sizes: invalid size line: $line")
+        val n = m.groupValues[2].toLongOrNull() ?: throw GradleException("$id.sizes: invalid size: $line")
+        if (n !in 1..268_435_456L) throw GradleException("$id.sizes: size exceeds root receive limit: $line")
+        if (sizes.put(m.groupValues[1], n) != null) throw GradleException("$id.sizes: duplicate hash ${m.groupValues[1]}")
+    }
+    if (pins.values.toSet() != sizes.keys) throw GradleException("$id: size hashes differ from pinned package files")
+    val manifest = Properties().apply { manifestFile.inputStream().use(::load) }
+    if (manifest.getProperty("image_id") != "hyperos-hongkong" || manifest.getProperty("guest_sdk") != "37" ||
+        manifest.getProperty("host_sdk") != "36" || manifest.getProperty("profile") != "s-9925")
+        throw GradleException("$id: manifest is not HyperOS Global SDK 37 on the S22 Android 16 profile")
+    val files = manifest.getProperty("files")?.toIntOrNull() ?: throw GradleException("$id: invalid files count")
+    val bytes = manifest.getProperty("total_bytes")?.toLongOrNull() ?: throw GradleException("$id: invalid total_bytes")
+    val total = sizes.values.fold(0L) { acc, value -> Math.addExact(acc, value) }
+    if (pins.size != files || total != bytes) throw GradleException("$id: manifest totals disagree with generated pins and sizes")
+    return total
+}
+val hyperOsA16PackageBytes = verifiedHyperOsA16PackageBytes()
 val hyperOsStandaloneRequested: Boolean = hyperOsS22Requested
 gradle.taskGraph.whenReady {
     if (allTasks.any { it.project.path == ":app" && it.name.contains("FullHyperos") }) {
@@ -656,6 +691,7 @@ android {
 
     defaultConfig {
         applicationId = "com.fahadali.oneos"
+        buildConfigField("long", "HYPEROS_A16_PACKAGE_BYTES", "${hyperOsA16PackageBytes}L")
         minSdk = 31
         targetSdk = 36
         // Friend build 2: the first build that stages and switches (docs/app/DESIGN.md, build 2).

@@ -1232,8 +1232,8 @@ object PackageSets {
             (X9U_A16_OWN_PAYLOADS - listOf("nfcservices")).map { PackageFile("${it}_payload.img", FileRole.APEX_PAYLOAD) } +
             PackageFile("framework_patched_oneui8.jar", FileRole.GUARD_JAR) +
             PackageFile("framework_patched_oneui85.jar", FileRole.GUARD_JAR),
-        // Conservative cap used by the preflight storage check: each added/rebuilt file is receive-limited to 256 MiB.
-        approxBytes = HYPER_HK.approxBytes + (A16_EXTRA_PAYLOADS.size + X9U_A16_OWN_PAYLOADS.size + 3) * 268_435_456L,
+        // Generated manifest total; targeted APK configuration revalidates it against .sizes and the manifest.
+        approxBytes = 1_063_006_951L,
     )
     val ALL: List<PackageSet> = listOf(N6_GLOBAL_F8, N6_F8U, X9U_IN_1105_SULTRA, PIXEL_F8U, PIXEL_SULTRA, PIXEL_F8, PIXEL9_SULTRA, INFINITYX, HYPER_F8U, HYPER_HK, NOTHING_F8U, NOTHING_A, OXYGEN16, OXYGEN17_PAD, ORIGINOS, LINEAGE, ONEUI95, ONEUI95_F8, ONEUI95_A16, X9U_IN_1105_A16, NOTHING_A_A16, PIXELOS, EVOX, EVOX_A16, HYPER_HK_A16)
 

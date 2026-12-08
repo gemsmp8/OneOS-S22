@@ -170,6 +170,8 @@ data class GateInput(
      * [SwitchGates.R_IMAGE_OTHER_SERIES].
      */
     val series: ApkSeries? = null,
+    /** Generated totals from a verified package manifest, keyed by package set id. */
+    val packageBytesOverrides: Map<String, Long> = emptyMap(),
     /**
      * 0.4.32: Advanced's "Switch with a screen lock set" is on, so a set lock warns
      * instead of blocking. Last, with a default, so the positional constructors in
@@ -652,9 +654,13 @@ object SwitchGates {
     private fun keepsData(input: GateInput): Boolean = input.reclaimBytes > 0 && input.stage?.dataStaged == true
 
     private fun space(phase: GatePhase, input: GateInput, image: ImageRef?, set: PackageSet?): Finding? {
+        val profileId = Profiles.resolve(input.facts).profile?.id
+        val reuseSet = phase == GatePhase.PREPARE && input.reclaimBytes > 0 && image != null && set != null &&
+            profileId != null && SpaceRule.hasReusableSet(input.stage, profileId, image.id, set.id)
+        val setBytes = set?.id?.let(input.packageBytesOverrides::get)
         val need = when (phase) {
             GatePhase.SWITCH -> SpaceRule.launch(input.stage?.dataStaged == true)
-            GatePhase.PREPARE -> image?.let { SpaceRule.toStage(it, set, keepsData(input)) } ?: return null
+            GatePhase.PREPARE -> image?.let { SpaceRule.toStage(it, set, keepsData(input), setBytes, reuseSet) } ?: return null
         }
         val what = if (phase == GatePhase.SWITCH) {
             if (input.stage?.dataStaged == true) "1 GB logs + 1 GB margin; its data is already on the phone" else "8 GB data + 1 GB logs + 2 GB margin"

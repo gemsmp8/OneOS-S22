@@ -15,6 +15,7 @@ import com.fahadali.oneos.core.model.ImageFileCheck
 import com.fahadali.oneos.core.model.InstalldDerivation
 import com.fahadali.oneos.core.model.JarsListing
 import com.fahadali.oneos.core.model.Level
+import com.fahadali.oneos.core.model.PackageSets
 import com.fahadali.oneos.core.model.ProbeResult
 import com.fahadali.oneos.core.model.Profiles
 import com.fahadali.oneos.core.model.SuProbeResult
@@ -221,6 +222,8 @@ object StageCheck : BackgroundJob<StageCheck.State>(State(), "oneos-check") {
             uncollectedLogs = launch != null && !launch.logsCollected && launch.endedSince(),
             zygiskNextVersionCode = st.props["zygisksu.versionCode"]?.trim()?.toIntOrNull(),
             series = ApkSeries.byId(BuildConfig.SERIES),
+            packageBytesOverrides = if (BuildConfig.HYPEROS_A16_PACKAGE_BYTES > 0L)
+                mapOf(PackageSets.ID_HYPER_HK_A16 to BuildConfig.HYPEROS_A16_PACKAGE_BYTES) else emptyMap(),
         )
         val report = SwitchGates.evaluate(phase, input)
         // Only a contributor channel's snapshot can stop being valid (another app version); Stable keeps the old check.
