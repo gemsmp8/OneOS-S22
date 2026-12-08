@@ -31,6 +31,42 @@ class ReadOnlyListsTest {
     }
 
     @Test
+    fun packagedStatusListKeepsStandardPathsAndRoutesEveryHyperOsStageProbe() {
+        val source = list("root/status.list")
+        assertEquals(source, StageStatusList.forLayout(source, RootScript.Layout.PHONE))
+        assertTrue("standard package must retain its stage", "S=/data/local/tmp/oneos" in source)
+        assertTrue("standard package must retain its legacy stage", "/data/local/tmp/lineage_stage" in source)
+
+        val hyperOs = StageStatusList.forLayout(source, RootScript.Layout.HYPEROS)
+        assertTrue("HyperOS package must select its own stage", "S=/data/local/tmp/oneos-hyperos" in hyperOs)
+        assertTrue("HyperOS package must use only its authorized legacy stage", "/data/local/tmp/oneos-hyperos-legacy" in hyperOs)
+        assertFalse("HyperOS package must not inspect the ColorOS stage", "/data/local/tmp/oneos/" in hyperOs)
+        assertFalse("HyperOS package must not inspect the original legacy stage", "/data/local/tmp/lineage_stage" in hyperOs)
+
+        val commands = ProbeCommandList.parse(hyperOs).associateBy { it.id }
+        val selected = listOf(
+            "stage.dir", "stage.list", "stage.marker", "stage.sums", "stage.hashes", "stage.raw",
+            "stage.env", "stage.table", "stage.mounts", "stage.loops", "stage.session", "stage.guest",
+        )
+        for (id in selected) {
+            val command = commands[id]?.command ?: error("missing packaged $id probe")
+            assertTrue("$id must bind to HyperOS stage", "S=/data/local/tmp/oneos-hyperos" in command)
+            assertTrue("$id must fall back only to HyperOS legacy", "/data/local/tmp/oneos-hyperos-legacy" in command)
+            assertFalse("$id must not reference ColorOS", "/data/local/tmp/oneos/" in command)
+            assertFalse("$id must not reference original legacy", "/data/local/tmp/lineage_stage" in command)
+        }
+        val old = commands.getValue("stage.old").command
+        assertTrue("backup probe must include HyperOS stage backups", "/data/local/tmp/oneos-hyperos.old-*" in old)
+        assertTrue("backup probe may include only HyperOS legacy backups", "/data/local/tmp/oneos-hyperos-legacy.old-*" in old)
+        assertFalse("backup probe must exclude ColorOS backups", "/data/local/tmp/oneos.old-*" in old)
+        assertFalse("backup probe must exclude original legacy backups", "/data/local/tmp/lineage_stage.old-*" in old)
+
+        val oldImages = commands.getValue("stage.old_images").command
+        assertTrue("image backup probe must inspect HyperOS backups", "/data/local/tmp/oneos-hyperos.old-*" in oldImages)
+        assertFalse("image backup probe must exclude ColorOS backups", "/data/local/tmp/oneos.old-*" in oldImages)
+    }
+
+    @Test
     fun hyperosFinalValidationReadsItsMarkerWhenColorOsStageAlsoExists() {
         val shells = TestShell.available()
         org.junit.Assume.assumeTrue("a POSIX shell is needed for the read-only stage probe", shells.isNotEmpty())
