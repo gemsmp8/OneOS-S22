@@ -1342,6 +1342,8 @@ a17_on_a16() {
     [ "$ONEOS_A17_ON_A16" = 1 ] && [ "$(image_sdk "$1")" = 37 ] && [ "$(getprop ro.build.version.sdk)" = 36 ] || return 1
     case "$1" in
         oneui95-s948b) return 0 ;;
+        # Experimental HyperOS 4 Global on the S22 Exynos uses hyper-hk-a16's runtime name/signature mapping.
+        hyperos-hongkong) [ "$ONEOS_HYPEROS_S22" = 1 ] && [ "${M_PROFILE:-${P_PROFILE:-}}" = s-9925 ] ;;
 
         # 0.5.51: ColorOS 17 on the S22s held on One UI 8 (a17_on_a16_set); its set reads the codes at runtime too.
         coloros17-findx9u-in-1105) in_list "${M_PROFILE:-${P_PROFILE:-}}" "$COLOROS_A16_PROFILES" ;;
