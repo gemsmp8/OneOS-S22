@@ -655,8 +655,10 @@ object SwitchGates {
 
     private fun space(phase: GatePhase, input: GateInput, image: ImageRef?, set: PackageSet?): Finding? {
         val profileId = Profiles.resolve(input.facts).profile?.id
-        val reuseSet = phase == GatePhase.PREPARE && input.reclaimBytes > 0 && image != null && set != null &&
-            profileId != null && SpaceRule.hasReusableSet(input.stage, profileId, image.id, set.id)
+        // This optimization is specific to the standalone S22 set; standard OneOS retains its established storage rule.
+        val reuseSet = phase == GatePhase.PREPARE && set?.id == PackageSets.ID_HYPER_HK_A16 &&
+            input.reclaimBytes > 0 && image != null && profileId != null &&
+            SpaceRule.hasReusableSet(input.stage, profileId, image.id, set.id)
         val setBytes = set?.id?.let(input.packageBytesOverrides::get)
         val need = when (phase) {
             GatePhase.SWITCH -> SpaceRule.launch(input.stage?.dataStaged == true)
