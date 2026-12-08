@@ -1342,6 +1342,7 @@ a17_on_a16() {
     [ "$ONEOS_A17_ON_A16" = 1 ] && [ "$(image_sdk "$1")" = 37 ] && [ "$(getprop ro.build.version.sdk)" = 36 ] || return 1
     case "$1" in
         oneui95-s948b) return 0 ;;
+
         # 0.5.51: ColorOS 17 on the S22s held on One UI 8 (a17_on_a16_set); its set reads the codes at runtime too.
         coloros17-findx9u-in-1105) in_list "${M_PROFILE:-${P_PROFILE:-}}" "$COLOROS_A16_PROFILES" ;;
         # 0.5.57 testing APK (ONEOS_AOSP_ON_A16=1): Evolution X on the same S22s; its set reads the codes at runtime too.

@@ -62,6 +62,35 @@ class InstalldExpectedTest {
     }
 
     @Test
+    fun galaxyS22ExynosOneUi80TableMatchesTheLiveCapture() {
+        val actual = javaClass.getResource("/host_installd_s901b.txt")!!.readText()
+        val oneUi80 = javaClass.getResource("/host_installd_oneui80.txt")!!.readText()
+        val a85 = File(fixture.parentFile, "host_installd_a16.txt").readText()
+        val methods = InstalldTableFormat.parseLegacy(actual)
+        val methods80 = InstalldTableFormat.parseLegacy(oneUi80)
+        val methods85 = InstalldTableFormat.parseLegacy(a85)
+
+        assertTrue(actual.contains("samsung/r0sxeea/r0s:16/BP2A.250605.031.A3/S901BXXSNGZD7:user/release-keys"))
+        assertTrue(actual.contains("d9717bd4d780105e312ffd5b4f329c48e5f9bac7b81976bfba8a9c57bb750826"))
+        assertEquals(73, methods.size)
+        assertEquals(methods80, methods)
+        assertEquals(InstalldExpected.SHA256_A16_ONEUI80, Hashes.sha256(InstalldExpected.nonCommentLines(actual)))
+        assertEquals(InstalldExpected.methodLines(methods80), InstalldExpected.methodLines(methods))
+
+        val actualByCode = methods.associateBy { it.code }
+        val a85ByCode = methods85.associateBy { it.code }
+        assertEquals("createOatDir", actualByCode.getValue(33).name)
+        assertEquals("createOatDirs", a85ByCode.getValue(33).name)
+        assertEquals(setOf(74, 75, 76, 77, 78), a85ByCode.keys - actualByCode.keys)
+        assertEquals(emptySet<Int>(), actualByCode.keys - a85ByCode.keys)
+        assertEquals((1..73).toSet() - 33, (1..73).filter { actualByCode[it] == a85ByCode[it] }.toSet())
+
+        val derived = InstalldDerivation(methods, "/system/framework/framework.jar", "classes3.dex", null, emptyList(), null)
+        assertTrue(InstalldExpected.problems(derived, fixture.readText(), 37).isNotEmpty())
+        assertEquals(emptyList<String>(), InstalldExpected.problems(derived, fixture.readText(), 37, a17OnA16 = true))
+    }
+
+    @Test
     fun zFold4HasTheOneUi80Table() {
         val oneUi80 = javaClass.getResource("/host_installd_oneui80.txt")!!.readText()
         val a16 = File(fixture.parentFile, "host_installd_a16.txt").readText()

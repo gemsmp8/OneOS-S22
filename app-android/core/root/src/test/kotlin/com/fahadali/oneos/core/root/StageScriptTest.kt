@@ -2565,4 +2565,67 @@ class StageScriptTest {
             refused(Stager(fr, s22uEvox, Images.ID_EVOX_GARNET).begin(), "")
         }
     }
+    @Test
+    fun hyperOsS22AcceptsItsCapturedOneUi80TableOnlyWithRuntimeCodes() {
+        val shipped = Shipped.rootScriptText
+        val testerScript = shipped
+            .replace("\nONEOS_A17_ON_A16=0\n", "\nONEOS_A17_ON_A16=1\n")
+            .replace("\nONEOS_HYPEROS_S22=0\n", "\nONEOS_HYPEROS_S22=1\n").toByteArray()
+        val profile = Profiles.withHyperOsS22(Profiles.withOneUi95OnA16(Profiles.STABLE), on = true)
+            .single { it.id == Profiles.ID_S_9925 }
+        val imageId = Images.ID_HYPEROS_HONGKONG
+        val actual = File("../model/src/test/resources/host_installd_s901b.txt").readText()
+        val actualFingerprint = actual.lineSequence().single { it.startsWith("# One UI build: ") }
+            .removePrefix("# One UI build: ")
+        val a85 = File(Shipped.installdFixture.parentFile, "host_installd_a16.txt").readText()
+        val runtimeCodes = Regex("""(?m)^RUNTIME_CODES="([^"]*)"$""").find(shipped)!!.groupValues[1]
+
+        fun phone(fr: FakeRoot) {
+            fr.props["ro.product.model"] = "SM-S901B"
+            fr.props["ro.product.device"] = "r0s"
+            fr.props["ro.soc.model"] = "s5e9925"
+            fr.props["ro.build.version.sdk"] = "36"
+            fr.props["ro.build.fingerprint"] = actualFingerprint
+            fr.writeProps()
+        }
+
+        fun stage(fr: FakeRoot, s: Stager, table: String, hasRuntimeCodes: Boolean): List<FakeRoot.Run> {
+            val out = mutableListOf(s.begin())
+            for (name in s.files.keys) {
+                val bytes = if (name == "guards.txt") {
+                    (if (hasRuntimeCodes) "$runtimeCodes\n" else "# runtime mapping deliberately absent\n").toByteArray()
+                } else s.files.getValue(name)
+                out += s.receive(name, bytes)
+            }
+            out += s.receiveRaw()
+            val hostTable = InstalldTableFormat.write(
+                actualFingerprint, "/system/framework/framework.jar", Hashes.sha256(fr.frameworkJar),
+                InstalldTableFormat.parseLegacy(table),
+            ).toByteArray()
+            out += fr.run(RootScript.Verb.TABLE, hostTable.size.toString(), stdin = hostTable)
+            out += s.env()
+            out += s.finish()
+            return out
+        }
+
+        val selected = profile.choice(imageId)!!
+        assertEquals(PackageSets.ID_HYPER_HK_A16, selected.packageSetId)
+        for (hostTable in listOf(actual, a85)) eachShell(testerScript) { fr ->
+            phone(fr)
+            val stager = Stager(fr, profile, imageId)
+            for (result in stage(fr, stager, hostTable, hasRuntimeCodes = true)) stager.ok(result)
+        }
+        eachShell(testerScript) { fr ->
+            phone(fr)
+            val stager = Stager(fr, profile, imageId)
+            val runs = stage(fr, stager, actual, hasRuntimeCodes = false)
+            for (result in runs.dropLast(3)) stager.ok(result)
+            refused(runs[runs.size - 3], "installd table differs")
+        }
+        eachShell(shipped.toByteArray()) { fr ->
+            phone(fr)
+            val stager = Stager(fr, profile, imageId)
+            assertTrue(stager.begin().exit != 0)
+        }
+    }
 }
