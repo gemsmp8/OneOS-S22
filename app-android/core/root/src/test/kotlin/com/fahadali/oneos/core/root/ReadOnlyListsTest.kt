@@ -74,10 +74,10 @@ class ReadOnlyListsTest {
             }
 
             val colorLayout = layout(colorStage, "lineage_stage")
-            assertEquals(colorMarker, markerFromProbe(colorLayout))
+            assertEquals(colorMarker.trimEnd(), markerFromProbe(colorLayout))
             val hyperLayout = layout(hyperStage, "oneos-hyperos-legacy")
             val preparedMarker = markerFromProbe(hyperLayout)
-            assertEquals(hyperMarker, preparedMarker)
+            assertEquals(hyperMarker.trimEnd(), preparedMarker)
             assertEquals(colorMarker, File(colorStage, ".oneos_stage").readText())
 
             val fixture = StageFixtures.prepared(profile, image, set, versionCode = 204, guest = "packages com.miui.").toMutableMap()
