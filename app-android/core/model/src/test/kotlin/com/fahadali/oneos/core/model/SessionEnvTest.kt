@@ -9,6 +9,56 @@ import java.io.File
 
 class SessionEnvTest {
     @Test
+    fun completeSessionSettingsUseEachInstalledApplicationIdentity() {
+        val hyperProfiles = Profiles.withHyperOsS22(Profiles.STABLE, on = true)
+        val profile = hyperProfiles.single { it.id == Profiles.ID_S_9925 }
+        val activityClass = "com.fahadali.oneos.ui.GapSplashActivity"
+
+        val standard = SessionEnv.generate(
+            profile,
+            profiles = hyperProfiles,
+            applicationId = SessionEnv.STANDARD_APPLICATION_ID,
+            activityClass = activityClass,
+        )
+        assertTrue(standard.lines().contains("ONEOS_SPLASH_COMPONENT=com.fahadali.oneos/.ui.GapSplashActivity"))
+        assertEquals(
+            emptyList<String>(),
+            SessionEnv.validate(standard, profiles = hyperProfiles, applicationId = SessionEnv.STANDARD_APPLICATION_ID, activityClass = activityClass),
+        )
+
+        val hyperos = SessionEnv.generate(
+            profile,
+            profiles = hyperProfiles,
+            applicationId = "com.fahadali.oneos.hyperos",
+            activityClass = activityClass,
+        )
+        val keys = hyperos.lineSequence().filter { it.isNotEmpty() }.map { it.substringBefore('=') }.toList()
+        assertEquals(SessionEnv.ALLOWED.keys.toList(), keys)
+        assertTrue(
+            hyperos.lines().contains(
+                "ONEOS_SPLASH_COMPONENT=com.fahadali.oneos.hyperos/com.fahadali.oneos.ui.GapSplashActivity",
+            ),
+        )
+        assertEquals(
+            emptyList<String>(),
+            SessionEnv.validate(
+                hyperos,
+                profiles = hyperProfiles,
+                applicationId = "com.fahadali.oneos.hyperos",
+                activityClass = activityClass,
+            ),
+        )
+        assertTrue(
+            SessionEnv.validate(
+                hyperos,
+                profiles = hyperProfiles,
+                applicationId = SessionEnv.STANDARD_APPLICATION_ID,
+                activityClass = activityClass,
+            ).any { it.startsWith("ONEOS_SPLASH_COMPONENT=") },
+        )
+    }
+
+    @Test
     fun goldenF8u() {
         assertEquals(
             """

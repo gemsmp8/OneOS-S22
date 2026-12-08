@@ -124,6 +124,8 @@ jobs:
           actual=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p")
           test "$actual" = com.fahadali.oneos.hyperos
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | grep -Fq "application-label:'OneOS HyperOS'"
+          unzip -p "$apk" assets/root/oneos_root.sh | grep -Fxq 'APP_PACKAGE=com.fahadali.oneos.hyperos'
+          unzip -p "$apk" assets/root/oneos_root.sh | grep -Fxq 'SPLASH_COMPONENT=com.fahadali.oneos.hyperos/com.fahadali.oneos.ui.GapSplashActivity'
           echo "Verified applicationId and label: $actual / OneOS HyperOS"
           stat -c "APK bytes: %s" "$apk"
           gz_bytes=5626496228

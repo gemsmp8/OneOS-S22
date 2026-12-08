@@ -39,6 +39,14 @@ object Experimental {
     @Volatile
     var hyperOsS22: Boolean = false
 
+    /** Actual Android application identity, set before activities/providers can generate or validate a session. */
+    @Volatile
+    var applicationId: String = "com.fahadali.oneos"
+
+    /** Actual fully-qualified activity class; kept separate from the application ID for suffixed APKs. */
+    @Volatile
+    var splashActivityClass: String = "com.fahadali.oneos.ui.GapSplashActivity"
+
     /** The AOSP-family images an S22 on One UI 8 may run in a [aospOnA16] build, each only with its One UI 8 set. */
     val AOSP_A16_SETS: Map<String, String> = mapOf(Images.ID_EVOX_GARNET to PackageSets.ID_EVOX_A16)
 

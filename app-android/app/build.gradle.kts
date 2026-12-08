@@ -346,6 +346,18 @@ if (a17OnA16) {
         val hyperOff = "\nONEOS_HYPEROS_S22=0\n"
         if (Regex(Regex.escape(hyperOff)).findAll(tester).count() != 1) throw GradleException("oneos_root.sh: expected exactly one line ONEOS_HYPEROS_S22=0")
         tester = tester.replace(hyperOff, "\nONEOS_HYPEROS_S22=1\n")
+
+        // Root validates session.env independently. The standalone APK's installed package differs
+        // from its activity namespace, so pin its actual app ID and fully-qualified activity here.
+        val packageOff = "\nAPP_PACKAGE=com.fahadali.oneos\n"
+        if (Regex(Regex.escape(packageOff)).findAll(tester).count() != 1) throw GradleException("oneos_root.sh: expected exactly one standard APP_PACKAGE")
+        tester = tester.replace(packageOff, "\nAPP_PACKAGE=com.fahadali.oneos.hyperos\n")
+        val splashOff = "\nSPLASH_COMPONENT=com.fahadali.oneos/.ui.GapSplashActivity\n"
+        if (Regex(Regex.escape(splashOff)).findAll(tester).count() != 1) throw GradleException("oneos_root.sh: expected exactly one standard SPLASH_COMPONENT")
+        tester = tester.replace(
+            splashOff,
+            "\nSPLASH_COMPONENT=com.fahadali.oneos.hyperos/com.fahadali.oneos.ui.GapSplashActivity\n",
+        )
     }
     if (aospOnA16) {
         val aospOff = "\nONEOS_AOSP_ON_A16=0\n"

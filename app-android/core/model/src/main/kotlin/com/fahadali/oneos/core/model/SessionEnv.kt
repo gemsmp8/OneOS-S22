@@ -47,7 +47,27 @@ object SessionEnv {
     const val MAX_BYTES = 4096
 
     /** The app's gap splash; root starts it with `am start -n` (not exported). */
+    const val STANDARD_APPLICATION_ID = "com.fahadali.oneos"
+    const val STANDARD_SPLASH_ACTIVITY_CLASS = "com.fahadali.oneos.ui.GapSplashActivity"
+    /** Kept for standard-build callers and the root-script source fixture. */
     const val SPLASH_COMPONENT = "com.fahadali.oneos/.ui.GapSplashActivity"
+
+    private fun splashComponent(applicationId: String, activityClass: String): String {
+        require(Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)*").matches(applicationId)) {
+            "invalid application ID: $applicationId"
+        }
+        require(Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)*").matches(activityClass)) {
+            "invalid splash activity class: $activityClass"
+        }
+        val classPart = if (activityClass.startsWith("$applicationId.")) activityClass.removePrefix(applicationId) else activityClass
+        return "$applicationId/$classPart"
+    }
+
+    private fun allowedFor(applicationId: String, activityClass: String): Map<String, Regex> =
+        if (applicationId == STANDARD_APPLICATION_ID && activityClass == STANDARD_SPLASH_ACTIVITY_CLASS) ALLOWED
+        else ALLOWED.toMutableMap().apply {
+            this["ONEOS_SPLASH_COMPONENT"] = Regex(Regex.escape(splashComponent(applicationId, activityClass)))
+        }
 
     /** 1: hide Play services, the Play Store and their helpers in the guest for this session (guest_prepare.sh). */
     const val HIDE_GMS = "ONEOS_GUEST_HIDE_GMS"
@@ -142,7 +162,11 @@ object SessionEnv {
      */
     val TABLET_FORM: Map<String, String> = LinkedHashMap(BAR_FORM).apply { put("ONEOS_GUEST_FORM", "tablet") }
 
-    fun values(profile: PhoneProfile): LinkedHashMap<String, String> {
+    fun values(
+        profile: PhoneProfile,
+        applicationId: String = Experimental.applicationId,
+        activityClass: String = Experimental.splashActivityClass,
+    ): LinkedHashMap<String, String> {
         val form = when (profile.form) {
             FormFactor.FOLD -> FOLD_FORM
             FormFactor.BAR -> if (profile.id in Profiles.TABLETS.map { it.id }) TABLET_FORM else BAR_FORM
@@ -152,7 +176,7 @@ object SessionEnv {
         val out = linkedMapOf(
             "ONEOS_APP" to "1",
             "ONEOS_PROFILE" to profile.id,
-            "ONEOS_SPLASH_COMPONENT" to SPLASH_COMPONENT,
+            "ONEOS_SPLASH_COMPONENT" to splashComponent(applicationId, activityClass),
             "ONEOS_WALLPAPER_PROBE" to "0",
             "ONEOS_RECORD" to "0",
             "ONEOS_LOGCAT" to "1",
@@ -170,10 +194,15 @@ object SessionEnv {
     }
 
     /** session.env for [profile]. Refuses a disabled profile and anything [validate] would refuse. */
-    fun generate(profile: PhoneProfile, profiles: List<PhoneProfile> = Profiles.BUILT_IN): String {
+    fun generate(
+        profile: PhoneProfile,
+        profiles: List<PhoneProfile> = Profiles.BUILT_IN,
+        applicationId: String = Experimental.applicationId,
+        activityClass: String = Experimental.splashActivityClass,
+    ): String {
         require(profile.enabled) { "profile ${profile.id} is disabled: ${profile.disabledReason}" }
-        val text = values(profile).entries.joinToString("") { "${it.key}=${it.value}\n" }
-        val problems = validate(text, profiles)
+        val text = values(profile, applicationId, activityClass).entries.joinToString("") { "${it.key}=${it.value}\n" }
+        val problems = validate(text, profiles, applicationId = applicationId, activityClass = activityClass)
         require(problems.isEmpty()) { problems.joinToString("; ") }
         return text
     }
@@ -183,9 +212,20 @@ object SessionEnv {
      * on anything unexpected. [image] is the staged image: [HIDE_GMS]=1 only
      * when its Google services may be hidden ([ImageRef.gmsHideable]; null: never).
      */
-    fun validate(text: String, profiles: List<PhoneProfile> = Profiles.BUILT_IN, image: ImageRef? = null): List<String> {
+    fun validate(
+        text: String,
+        profiles: List<PhoneProfile> = Profiles.BUILT_IN,
+        image: ImageRef? = null,
+        applicationId: String = Experimental.applicationId,
+        activityClass: String = Experimental.splashActivityClass,
+    ): List<String> {
         if (text.length > MAX_BYTES) return listOf("over $MAX_BYTES bytes")
         val p = mutableListOf<String>()
+        val allowed = try {
+            allowedFor(applicationId, activityClass)
+        } catch (e: IllegalArgumentException) {
+            return listOf(e.message ?: "invalid application identity")
+        }
         if (!text.endsWith("\n")) p += "must end with a newline"
         val seen = linkedMapOf<String, String>()
         val present = mutableSetOf<String>()
@@ -197,7 +237,7 @@ object SessionEnv {
             }
             val key = line.substring(0, eq)
             val value = line.substring(eq + 1)
-            val rule = ALLOWED[key]
+            val rule = allowed[key]
             val again = !present.add(key)
             when {
                 key in FORBIDDEN || key.startsWith(FORBIDDEN_PREFIX) -> p += "forbidden key $key"
@@ -207,13 +247,13 @@ object SessionEnv {
                 else -> seen[key] = value
             }
         }
-        for (k in ALLOWED.keys) if (k !in present) p += "$k missing"
+        for (k in allowed.keys) if (k !in present) p += "$k missing"
         val id = seen["ONEOS_PROFILE"] ?: return p
         val profile = Profiles.byId(id, profiles)
         when {
             profile == null -> p += "unknown profile $id"
             !profile.enabled -> p += "profile $id is disabled"
-            else -> for ((k, v) in values(profile)) {
+            else -> for ((k, v) in values(profile, applicationId, activityClass)) {
                 val got = seen[k] ?: continue
                 when {
                     // Either value is the launch's own choice (the pattern allows only 0 or 1).
